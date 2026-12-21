@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>收款進度</title>
+<meta name="theme-color" content="#14532d">
+<style>
+  :root{
+    --bg:#f4f6f4; --card:#fff; --ink:#17211a; --muted:#68736b; --line:#e2e8e2;
+    --green:#166534; --green-soft:#e7f4ea; --red:#b42318; --red-soft:#fdecea;
+    --amber:#b54708; --amber-soft:#fff3e0; --radius:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    font-size:16px; line-height:1.45}
+  .wrap{max-width:560px; margin:0 auto; padding:16px 14px calc(28px + env(safe-area-inset-bottom))}
+  header{display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin:6px 2px 14px}
+  h1{font-size:24px; margin:0}
+  .sub{color:var(--muted); font-size:14px; margin-top:2px}
+  .icon-btn{border:1px solid var(--line); background:var(--card); border-radius:999px;
+    width:42px; height:42px; font-size:18px; cursor:pointer; flex:none}
+  .summary{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px}
+  .stat{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:12px}
+  .stat .label{color:var(--muted); font-size:13px}
+  .stat .value{font-size:20px; font-weight:700; margin-top:2px; word-break:break-all}
+  .stat.alert .value{color:var(--red)}
+  .filters{display:flex; gap:8px; margin:0 0 14px; overflow-x:auto; padding-bottom:2px}
+  .chip{border:1px solid var(--line); background:var(--card); color:var(--ink);
+    border-radius:999px; padding:9px 16px; font-size:15px; cursor:pointer; white-space:nowrap}
+  .chip.active{background:var(--green); border-color:var(--green); color:#fff; font-weight:600}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px; margin-bottom:12px}
+  .card-top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px}
+  .borrower{font-size:20px; font-weight:700}
+  .meta{color:var(--muted); font-size:14px; margin-top:2px}
+  .badge{font-size:13px; font-weight:600; border-radius:999px; padding:4px 10px; white-space:nowrap}
+  .badge.overdue{background:var(--red-soft); color:var(--red)}
+  .badge.ok{background:var(--green-soft); color:var(--green)}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; margin:14px 0 4px}
+  .grid .label{color:var(--muted); font-size:13px}
+  .grid .value{font-weight:600}
+  .progress{height:8px; background:#edf1ed; border-radius:999px; overflow:hidden; margin:12px 0 6px}
+  .progress i{display:block; height:100%; background:var(--green); border-radius:999px}
+  .inst{border-top:1px solid var(--line); padding:12px 0 2px; margin-top:10px}
+  .inst-row{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0}
+  .inst-row + .inst-row{border-top:1px dashed var(--line)}
+  .inst-main{font-weight:600}
+  .inst-sub{color:var(--muted); font-size:14px}
+  .inst-sub .late{color:var(--red); font-weight:600}
+  .inst-sub .done{color:var(--green); font-weight:600}
+  button.primary{background:var(--green); color:#fff; border:0; border-radius:12px;
+    padding:12px 18px; font-size:16px; font-weight:700; cursor:pointer}
+  button.primary:disabled{opacity:.55}
+  button.ghost{background:none; border:0; color:var(--muted); font-size:14px; cursor:pointer; padding:8px}
+  .pay-btn{flex:none}
+  .empty,.notice{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:22px 18px; text-align:center; color:var(--muted)}
+  .notice{text-align:left; color:var(--ink)}
+  .notice ol{margin:10px 0 0; padding-left:22px}
+  .notice li{margin:6px 0}
+  label.field{display:block; margin:14px 0}
+  label.field span{display:block; font-size:14px; color:var(--muted); margin-bottom:6px}
+  input[type="text"],input[type="password"],input[type="number"],input[type="date"],input[type="url"]{
+    width:100%; border:1px solid var(--line); border-radius:12px; padding:13px 14px;
+    font-size:17px; background:#fff; color:var(--ink)}
+  input:focus{outline:2px solid var(--green); outline-offset:1px; border-color:var(--green)}
+  .check{display:flex; gap:10px; align-items:flex-start; font-size:15px; margin:12px 0}
+  .check input{width:20px; height:20px; margin-top:1px}
+  .sheet-backdrop{position:fixed; inset:0; background:rgba(10,20,12,.45); display:none; z-index:20}
+  .sheet-backdrop.open{display:block}
+  .sheet{position:absolute; left:0; right:0; bottom:0; background:#fff;
+    border-radius:22px 22px 0 0; padding:20px 18px calc(20px + env(safe-area-inset-bottom));
+    max-height:92dvh; overflow-y:auto}
+  @media (min-width:640px){
+    .sheet{left:50%; right:auto; bottom:auto; top:50%; transform:translate(-50%,-50%);
+      width:480px; border-radius:22px}
+  }
+  .sheet h2{margin:0 0 4px; font-size:21px}
+  .sheet .actions{display:flex; gap:10px; margin-top:18px}
+  .sheet .actions .primary{flex:1; padding:15px}
+  .sheet .actions .cancel{flex:none; border:1px solid var(--line); background:#fff;
+    border-radius:12px; padding:15px 18px; font-size:16px; cursor:pointer}
+  .toast{position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom));
+    transform:translate(-50%,20px); background:#17211a; color:#fff; border-radius:999px;
+    padding:12px 20px; font-size:15px; opacity:0; pointer-events:none; transition:.25s; z-index:30;
+    max-width:92vw; text-align:center}
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+  .toast.error{background:var(--red)}
+  .spinner{width:34px; height:34px; border:4px solid var(--line); border-top-color:var(--green);
+    border-radius:50%; margin:44px auto; animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .demo-tag{display:inline-block; background:var(--amber-soft); color:var(--amber);
+    font-size:13px; font-weight:700; border-radius:999px; padding:3px 10px; margin-bottom:10px}
+  .foot{text-align:center; color:var(--muted); font-size:13px; margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>收款進度</h1>
+      <div class="sub" id="subtitle">放貸案件 · 設定人收款登記</div>
+    </div>
+    <button class="icon-btn" id="settingsBtn" title="設定" aria-label="設定">⚙️</button>
+  </header>
+  <main id="app"><div class="spinner"></div></main>
+  <div class="foot">資料來源：放貸記錄表（Google 試算表）</div>
+</div>
+
+<div class="sheet-backdrop" id="backdrop">
+  <div class="sheet" role="dialog" aria-modal="true" id="sheet"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* 部署 Apps Script 後，也可以把 /exec 網址直接填在這裡，
+   之後開啟頁面就不用再手動設定。留空則第一次開啟時會請你貼上。 */
+var API_URL = "";
+
+var state = {
+  apiUrl: API_URL || localStorage.getItem("lendingApiUrl") || "",
+  code: sessionStorage.getItem("lendingCode") || localStorage.getItem("lendingCode") || "",
+  data: null,
+  filter: "all",
+  demo: false
+};
+var app = document.getElementById("app");
+var backdrop = document.getElementById("backdrop");
+var sheet = document.getElementById("sheet");
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function money(n){return "$"+Math.round(Number(n)||0).toLocaleString("en-US");}
+function fmtDate(s){
+  if(!s) return "—";
+  var p=s.split("-"); return p[0]+"/"+Number(p[1])+"/"+Number(p[2]);
+}
+function todayStr(){
+  var d=new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+var toastTimer=null;
+function toast(msg,isError){
+  var t=document.getElementById("toast");
+  t.textContent=msg; t.className="toast show"+(isError?" error":"");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){t.className="toast";},3400);
+}
+
+function api(payload){
+  payload.code=state.code;
+  return fetch(state.apiUrl,{
+    method:"POST",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify(payload)
+  }).then(function(r){
+    if(!r.ok) throw new Error("連線失敗（HTTP "+r.status+"）");
+    return r.json();
+  }).then(function(json){
+    if(!json.ok) throw new Error(json.error||"發生錯誤");
+    return json.data;
+  });
+}
+
+/* ---------- 畫面 ---------- */
+
+function renderSetup(){
+  document.getElementById("subtitle").textContent="第一次使用，先完成連線設定";
+  app.innerHTML=
+    '<div class="notice">'+
+    '<strong>連到你的 Google 試算表</strong>'+
+    '<ol>'+
+    '<li>把 <code>Code.gs</code> 貼到 Apps Script，設定好每個人的代碼（指令碼屬性）。</li>'+
+    '<li>部署為「網頁應用程式」，存取權選「所有人」。</li>'+
+    '<li>把部署網址（<code>/exec</code> 結尾）貼在下面，之後這支手機就會記住。</li>'+
+    '</ol>'+
+    '<label class="field"><span>Apps Script 部署網址</span>'+
+    '<input type="url" id="apiInput" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(state.apiUrl)+'"></label>'+
+    '<button class="primary" id="saveApi" style="width:100%">儲存並繼續</button>'+
+    '<div style="text-align:center;margin-top:10px"><button class="ghost" id="demoBtn">先看示範版面</button></div>'+
+    '</div>';
+  document.getElementById("saveApi").onclick=function(){
+    var v=document.getElementById("apiInput").value.trim();
+    if(!/^https:\/\/script\.google\.com\//.test(v)){toast("網址看起來不像 Apps Script 部署網址",true);return;}
+    state.apiUrl=v; localStorage.setItem("lendingApiUrl",v);
+    renderLogin();
+  };
+  document.getElementById("demoBtn").onclick=function(){
+    state.demo=true; state.data=demoData(); renderList();
+  };
+}
+
+function renderLogin(){
+  document.getElementById("subtitle").textContent="輸入你的個人代碼，只會看到你負責收款的案件";
+  app.innerHTML=
+    '<div class="card">'+
+    '<label class="field"><span>個人代碼</span>'+
+    '<input type="password" id="codeInput" inputmode="numeric" autocomplete="current-password" placeholder="請輸入代碼"></label>'+
+    '<label class="check"><input type="checkbox" id="remember" checked><span>在這支手機記住代碼</span></label>'+
+    '<button class="primary" id="loginBtn" style="width:100%">登入看我的案件</button>'+
+    '</div>';
+  var input=document.getElementById("codeInput");
+  input.focus();
+  function go(){
+    var code=input.value.trim();
+    if(!code){toast("請輸入代碼",true);return;}
+    state.code=code;
+    if(document.getElementById("remember").checked) localStorage.setItem("lendingCode",code);
+    sessionStorage.setItem("lendingCode",code);
+    load();
+  }
+  document.getElementById("loginBtn").onclick=go;
+  input.addEventListener("keydown",function(e){if(e.key==="Enter")go();});
+}
+
+function load(){
+  app.innerHTML='<div class="spinner"></div>';
+  api({action:"list"}).then(function(data){
+    state.data=data; state.demo=false; renderList();
+  }).catch(function(err){
+    if(/代碼/.test(err.message)){
+      state.code=""; localStorage.removeItem("lendingCode"); sessionStorage.removeItem("lendingCode");
+      toast(err.message,true); renderLogin();
+    }else{
+      app.innerHTML='<div class="empty">讀不到資料：'+esc(err.message)+
+        '<br><br><button class="primary" onclick="load()">再試一次</button></div>';
+    }
+  });
+}
+
+function renderList(){
+  var d=state.data;
+  document.getElementById("subtitle").textContent=
+    d.collector+" 負責收款的案件 · "+fmtDate(d.today);
+  var cases=d.cases.filter(function(c){
+    if(state.filter==="overdue") return c.overdueCount>0;
+    if(state.filter==="ok") return c.overdueCount===0;
+    return true;
+  });
+  var html="";
+  if(state.demo) html+='<span class="demo-tag">示範資料（不是真的案件）</span>';
+  html+='<div class="summary">'+
+    '<div class="stat"><div class="label">負責案件</div><div class="value">'+d.summary.caseCount+' 件</div></div>'+
+    '<div class="stat alert"><div class="label">逾期未收</div><div class="value">'+money(d.summary.overdueAmount)+'</div></div>'+
+    '<div class="stat"><div class="label">每月應收</div><div class="value">'+money(d.summary.monthlyAmount)+'</div></div>'+
+    '</div>';
+  html+='<div class="filters">'+
+    chip("all","全部") + chip("overdue","逾期未收") + chip("ok","正常") +
+    '<button class="chip" id="refreshBtn">↻ 重新整理</button>'+
+    '<button class="chip" id="logoutBtn">登出</button></div>';
+  if(!cases.length){
+    html+='<div class="empty">這個分類目前沒有案件。</div>';
+  }else{
+    html+=cases.map(caseCard).join("");
+  }
+  app.innerHTML=html;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-filter]"),function(b){
+    b.onclick=function(){state.filter=b.getAttribute("data-filter"); renderList();};
+  });
+  document.getElementById("refreshBtn").onclick=function(){ state.demo?renderList():load(); };
+  document.getElementById("logoutBtn").onclick=function(){
+    state.code=""; state.data=null; state.demo=false;
+    localStorage.removeItem("lendingCode"); sessionStorage.removeItem("lendingCode");
+    state.apiUrl?renderLogin():renderSetup();
+  };
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pay]"),function(b){
+    b.onclick=function(){
+      openPaySheet(b.getAttribute("data-borrower"), Number(b.getAttribute("data-pay")));
+    };
+  });
+}
+function chip(key,label){
+  return '<button class="chip'+(state.filter===key?" active":"")+'" data-filter="'+key+'">'+label+'</button>';
+}
+
+function caseCard(c){
+  var pct=c.totalPeriods?Math.round(c.paidCount/c.totalPeriods*100):0;
+  var badge=c.overdueCount>0
+    ? '<span class="badge overdue">逾期 '+c.overdueCount+' 期</span>'
+    : '<span class="badge ok">正常</span>';
+  var inst=c.installments.map(function(x){return instRow(c,x);}).join("");
+  return '<section class="card">'+
+    '<div class="card-top"><div><div class="borrower">'+esc(c.borrower)+'</div>'+
+    '<div class="meta">設定人 '+esc(c.collectors.join("、"))+' · '+esc(c.mode)+'</div></div>'+badge+'</div>'+
+    '<div class="grid">'+
+      '<div><div class="label">每月應收</div><div class="value">'+money(c.monthlyAmount)+'</div></div>'+
+      '<div><div class="label">本金餘額</div><div class="value">'+money(c.balance)+'</div></div>'+
+      '<div><div class="label">下次應繳</div><div class="value">'+fmtDate(c.nextDueDate)+'</div></div>'+
+      '<div><div class="label">上次收款</div><div class="value">'+fmtDate(c.lastPaidDate)+'</div></div>'+
+    '</div>'+
+    '<div class="progress"><i style="width:'+pct+'%"></i></div>'+
+    '<div class="meta">已收 '+c.paidCount+' / '+c.totalPeriods+' 期（'+pct+'%）'+
+      (c.overdueCount?' · 逾期未收 '+money(c.overdueAmount):'')+'</div>'+
+    '<div class="inst">'+inst+'</div>'+
+    '</section>';
+}
+
+function instRow(c,x){
+  var sub, action="";
+  if(x.paidDate){
+    sub='<span class="done">✓ 已收 '+fmtDate(x.paidDate)+'</span>'+(x.note?' · '+esc(x.note):'');
+  }else if(x.status==="overdue"){
+    sub='<span class="late">逾期未收</span> · 應繳 '+fmtDate(x.dueDate);
+    action=payButton(c,x);
+  }else if(x.status==="dueToday"){
+    sub='<span class="late">今天應繳</span> · '+fmtDate(x.dueDate);
+    action=payButton(c,x);
+  }else{
+    sub='應繳 '+fmtDate(x.dueDate);
+    action=payButton(c,x);
+  }
+  return '<div class="inst-row"><div>'+
+    '<div class="inst-main">第 '+x.period+' 期 · '+money(x.amountDue)+'</div>'+
+    '<div class="inst-sub">'+sub+'</div></div>'+action+'</div>';
+}
+function payButton(c,x){
+  return '<button class="primary pay-btn" data-borrower="'+esc(c.borrower)+'" data-pay="'+x.period+'">已收款</button>';
+}
+
+/* ---------- 登記收款 ---------- */
+
+function findInst(borrower,period){
+  var c=state.data.cases.filter(function(x){return x.borrower===borrower;})[0];
+  if(!c) return null;
+  var x=c.installments.filter(function(i){return i.period===period;})[0];
+  return x?{c:c,x:x}:null;
+}
+
+function openPaySheet(borrower,period){
+  var found=findInst(borrower,period);
+  if(!found) return;
+  var c=found.c, x=found.x;
+  sheet.innerHTML=
+    '<h2>'+esc(c.borrower)+' · 第 '+x.period+' 期</h2>'+
+    '<div class="sub">應繳 '+fmtDate(x.dueDate)+' · 應收 '+money(x.amountDue)+
+      '（利息 '+money(x.interest)+(x.principal?' + 本金 '+money(x.principal):'')+'）</div>'+
+    '<label class="field"><span>實際收款日</span><input type="date" id="paidDate" value="'+todayStr()+'"></label>'+
+    '<label class="field"><span>實收金額（和應收不同才需要改）</span>'+
+    '<input type="number" id="actualAmount" inputmode="numeric" value="'+x.amountDue+'"></label>'+
+    '<label class="field"><span>多還本金（沒有就留空）</span>'+
+    '<input type="number" id="extraPrincipal" inputmode="numeric" placeholder="0"></label>'+
+    '<label class="field"><span>備註（選填）</span>'+
+    '<input type="text" id="note" placeholder="例：匯款、現金、晚幾天補齊"></label>'+
+    '<label class="check"><input type="checkbox" id="overwrite"><span>這一期之前登記錯了，覆蓋原登記</span></label>'+
+    '<div class="actions"><button class="cancel" id="cancelBtn">取消</button>'+
+    '<button class="primary" id="submitBtn">確認登記收款</button></div>';
+  backdrop.classList.add("open");
+  document.getElementById("cancelBtn").onclick=closeSheet;
+  document.getElementById("submitBtn").onclick=function(){
+    var btn=this;
+    var payload={
+      action:"submit", borrower:borrower, period:period,
+      paidDate:document.getElementById("paidDate").value,
+      actualAmount:document.getElementById("actualAmount").value,
+      extraPrincipal:document.getElementById("extraPrincipal").value,
+      note:document.getElementById("note").value,
+      overwrite:document.getElementById("overwrite").checked
+    };
+    if(!payload.paidDate){toast("請填實際收款日",true);return;}
+    if(state.demo){
+      closeSheet(); toast("示範模式：正式版會寫回試算表"); return;
+    }
+    btn.disabled=true; btn.textContent="登記中…";
+    api(payload).then(function(result){
+      state.data=result.updated;
+      closeSheet(); renderList();
+      toast("已登記 "+borrower+" 第 "+period+" 期收款");
+    }).catch(function(err){
+      btn.disabled=false; btn.textContent="確認登記收款";
+      toast(err.message,true);
+    });
+  };
+}
+function closeSheet(){backdrop.classList.remove("open"); sheet.innerHTML="";}
+backdrop.addEventListener("click",function(e){if(e.target===backdrop)closeSheet();});
+
+document.getElementById("settingsBtn").onclick=function(){
+  sheet.innerHTML=
+    '<h2>設定</h2>'+
+    '<label class="field"><span>Apps Script 部署網址</span>'+
+    '<input type="url" id="apiInput2" value="'+esc(state.apiUrl)+'" placeholder="https://script.google.com/macros/s/…/exec"></label>'+
+    '<div class="actions"><button class="cancel" id="cancelBtn2">取消</button>'+
+    '<button class="primary" id="saveApi2">儲存</button></div>'+
+    '<div style="text-align:center;margin-top:8px"><button class="ghost" id="clearAll">清除這支手機的設定與代碼</button></div>';
+  backdrop.classList.add("open");
+  document.getElementById("cancelBtn2").onclick=closeSheet;
+  document.getElementById("saveApi2").onclick=function(){
+    var v=document.getElementById("apiInput2").value.trim();
+    state.apiUrl=v;
+    if(v) localStorage.setItem("lendingApiUrl",v); else localStorage.removeItem("lendingApiUrl");
+    closeSheet(); toast("已儲存");
+    if(state.code) load(); else if(v) renderLogin(); else renderSetup();
+  };
+  document.getElementById("clearAll").onclick=function(){
+    localStorage.removeItem("lendingApiUrl"); localStorage.removeItem("lendingCode");
+    sessionStorage.removeItem("lendingCode");
+    state.apiUrl=API_URL; state.code=""; state.data=null;
+    closeSheet(); renderSetup();
+  };
+};
+
+/* ---------- 示範資料（未連線時預覽版面用） ---------- */
+function demoData(){
+  function inst(period,due,amount,paid,status){
+    return {period:period,dueDate:due,principal:0,interest:amount,amountDue:amount,
+      paidDate:paid,extraPrincipal:null,balanceAfter:500000,note:"",status:status};
+  }
+  return {
+    collector:"示範收款人", isAdmin:false, today:todayStr(),
+    summary:{caseCount:2,overdueCount:2,overdueAmount:29000,monthlyAmount:29000},
+    cases:[
+      {borrower:"借款人 A",collectors:["示範收款人"],loanAmount:500000,mode:"只繳息",
+       monthlyAmount:9000,balance:500000,paidCount:0,totalPeriods:84,
+       overdueCount:1,overdueAmount:9000,nextDueDate:"2026-12-01",lastPaidDate:null,
+       installments:[inst(1,"2026-12-01",9000,null,"overdue"),inst(2,"2027-01-01",9000,null,"upcoming")]},
+      {borrower:"借款人 B",collectors:["示範收款人","另一位收款人"],loanAmount:1500000,mode:"只繳息",
+       monthlyAmount:20000,balance:1500000,paidCount:14,totalPeriods:84,
+       overdueCount:0,overdueAmount:0,nextDueDate:"2027-01-05",lastPaidDate:"2026-12-13",
+       installments:[inst(14,"2026-12-05",20000,"2026-12-13","paid"),inst(15,"2027-01-05",20000,null,"upcoming")]}
+    ]
+  };
+}
+
+/* ---------- 啟動 ---------- */
+if(!state.apiUrl) renderSetup();
+else if(state.code) load();
+else renderLogin();
+</script>
+</body>
+</html>
