@@ -111,6 +111,10 @@
     border-radius:12px; padding:12px; font-size:15px; font-weight:600; cursor:pointer}
   .back-btn{border:0; background:none; color:var(--green); font-size:16px; font-weight:600;
     cursor:pointer; padding:4px 0 12px}
+  .name-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .name-btn{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px 14px; text-align:left; cursor:pointer; font-size:19px; font-weight:700; color:var(--ink)}
+  .name-btn .meta{font-weight:400}
   .foot{text-align:center; color:var(--muted); font-size:13px; margin-top:18px}
 </style>
 </head>
@@ -145,6 +149,7 @@ var state = {
   filter: "all",
   tab: "collect",
   detail: null,
+  selectedCollector: localStorage.getItem("lendingCollector") || "",
   demo: false
 };
 var app = document.getElementById("app");
@@ -214,13 +219,13 @@ function renderSetup(){
 }
 
 function renderLogin(){
-  document.getElementById("subtitle").textContent="輸入你的個人代碼，只會看到你負責收款的案件";
+  document.getElementById("subtitle").textContent="輸入共用登入碼，登入後點你的名字看收款進度";
   app.innerHTML=
     '<div class="card">'+
-    '<label class="field"><span>個人代碼</span>'+
-    '<input type="password" id="codeInput" inputmode="numeric" autocomplete="current-password" placeholder="請輸入代碼"></label>'+
+    '<label class="field"><span>登入碼</span>'+
+    '<input type="password" id="codeInput" inputmode="numeric" autocomplete="current-password" placeholder="請輸入登入碼"></label>'+
     '<label class="check"><input type="checkbox" id="remember" checked><span>在這支手機記住代碼</span></label>'+
-    '<button class="primary" id="loginBtn" style="width:100%">登入看我的案件</button>'+
+    '<button class="primary" id="loginBtn" style="width:100%">登入</button>'+
     '</div>';
   var input=document.getElementById("codeInput");
   input.focus();
@@ -272,11 +277,52 @@ function renderList(){
   if(state.tab==="setters") return renderSetters();
   return renderCollect();
 }
+function collectorCases(name){
+  return (state.data.allCases||state.data.cases).filter(function(c){
+    return c.collectors.indexOf(name)!==-1;});
+}
+function renderNamePicker(){
+  var d=state.data;
+  document.getElementById("subtitle").textContent="點你的名字，看自己的收款進度";
+  var names=d.collectors||[];
+  var html=tabsHtml();
+  if(state.demo) html+='<span class="demo-tag">示範資料（不是真的案件）</span>';
+  html+='<div class="name-grid">'+names.map(function(name){
+    var mine=collectorCases(name);
+    var overdue=mine.reduce(function(s,c){return s+c.overdueAmount;},0);
+    return '<button class="name-btn" data-name="'+esc(name)+'">'+esc(name)+
+      '<div class="meta">負責 '+mine.length+' 件'+(overdue?' · 逾期未收 '+money(overdue):' · 無逾期')+'</div></button>';
+  }).join("")+'</div>';
+  app.innerHTML=html;
+  bindTabs();
+  Array.prototype.forEach.call(document.querySelectorAll("[data-name]"),function(b){
+    b.onclick=function(){
+      state.selectedCollector=b.getAttribute("data-name");
+      localStorage.setItem("lendingCollector",state.selectedCollector);
+      renderList(); window.scrollTo(0,0);
+    };
+  });
+}
 function renderCollect(){
   var d=state.data;
+  var pickable=d.isShared||d.isAdmin;
+  if(!pickable) state.selectedCollector=d.collector;
+  if(pickable && (!state.selectedCollector || (d.collectors||[]).indexOf(state.selectedCollector)===-1)){
+    return renderNamePicker();
+  }
+  var mine=collectorCases(state.selectedCollector).slice().sort(function(a,b){
+    if(b.overdueAmount!==a.overdueAmount) return b.overdueAmount-a.overdueAmount;
+    return String(a.nextDueDate||"9999").localeCompare(String(b.nextDueDate||"9999"));
+  });
+  d.summary={
+    caseCount:mine.length,
+    overdueCount:mine.reduce(function(s,c){return s+c.overdueCount;},0),
+    overdueAmount:mine.reduce(function(s,c){return s+c.overdueAmount;},0),
+    monthlyAmount:mine.reduce(function(s,c){return s+c.monthlyAmount;},0)
+  };
   document.getElementById("subtitle").textContent=
-    d.collector+" 負責收款的案件 · "+fmtDate(d.today);
-  var cases=d.cases.filter(function(c){
+    state.selectedCollector+" 負責收款的案件 · "+fmtDate(d.today);
+  var cases=mine.filter(function(c){
     if(state.filter==="overdue") return c.overdueCount>0;
     if(state.filter==="ok") return c.overdueCount===0;
     return true;
@@ -290,6 +336,7 @@ function renderCollect(){
     '</div>';
   html+='<div class="filters">'+
     chip("all","全部") + chip("overdue","逾期未收") + chip("ok","正常") +
+    ((d.isShared||d.isAdmin)?'<button class="chip" id="changeNameBtn">換名字</button>':'')+
     '<button class="chip" id="refreshBtn">↻ 重新整理</button>'+
     '<button class="chip" id="logoutBtn">登出</button></div>';
   if(!cases.length){
@@ -301,9 +348,13 @@ function renderCollect(){
   Array.prototype.forEach.call(document.querySelectorAll("[data-filter]"),function(b){
     b.onclick=function(){state.filter=b.getAttribute("data-filter"); renderList();};
   });
+  var changeBtn=document.getElementById("changeNameBtn");
+  if(changeBtn) changeBtn.onclick=function(){
+    state.selectedCollector=""; localStorage.removeItem("lendingCollector"); renderList();
+  };
   document.getElementById("refreshBtn").onclick=function(){ state.demo?renderList():load(); };
   document.getElementById("logoutBtn").onclick=function(){
-    state.code=""; state.data=null; state.demo=false;
+    state.code=""; state.data=null; state.demo=false; state.selectedCollector=""; localStorage.removeItem("lendingCollector");
     localStorage.removeItem("lendingCode"); sessionStorage.removeItem("lendingCode");
     state.apiUrl?renderLogin():renderSetup();
   };
@@ -397,6 +448,7 @@ function openPaySheet(borrower,period){
     var btn=this;
     var payload={
       action:"submit", borrower:borrower, period:period,
+      collector:state.selectedCollector||state.data.collector,
       paidDate:document.getElementById("paidDate").value,
       actualAmount:document.getElementById("actualAmount").value,
       extraPrincipal:document.getElementById("extraPrincipal").value,
@@ -619,7 +671,7 @@ function demoData(){
       paidDate:paid,extraPrincipal:null,balanceAfter:500000,note:"",status:status};
   }
   var result={
-    collector:"示範收款人", isAdmin:false, today:todayStr(),
+    collector:"股東", isAdmin:false, isShared:true, collectors:["示範收款人","另一位收款人"], today:todayStr(),
     summary:{caseCount:2,overdueCount:1,overdueAmount:9000,monthlyAmount:29000},
     overview:{activeCount:2,loanTotal:2000000,balanceTotal:2000000,monthlyTotal:29000,
       interestTotal:29000,overdueCases:1,overdueAmount:9000,receivedInterest:280000},
