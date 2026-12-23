@@ -149,7 +149,7 @@
 var API_URL = "https://script.google.com/macros/s/AKfycbzj6tmRSxOHLfioHvhCXly3t3zi-YAEjvQk6CL_qkHbI91YFf4tEjKB-vzfTlarfWpQ/exec";
 
 var state = {
-  apiUrl: API_URL || localStorage.getItem("lendingApiUrl") || "",
+  apiUrl: localStorage.getItem("lendingApiUrl") || API_URL || "",
   code: sessionStorage.getItem("lendingCode") || localStorage.getItem("lendingCode") || "",
   data: null,
   filter: "all",
