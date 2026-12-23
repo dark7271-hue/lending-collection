@@ -130,6 +130,25 @@
     padding:18px 14px; text-align:left; cursor:pointer; font-size:19px; font-weight:700; color:var(--ink)}
   .name-btn .meta{font-weight:400}
   .foot{text-align:center; color:var(--muted); font-size:13px; margin-top:18px}
+  select{width:100%; border:1px solid var(--line); border-radius:12px; padding:13px 14px;
+    font-size:17px; background:#fff; color:var(--ink)}
+  .add-client-btn{width:100%; margin-bottom:14px; padding:15px}
+  .check-grid{display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; margin:6px 0 4px}
+  .check-grid .check{margin:6px 0}
+  .invest-row{display:grid; grid-template-columns:84px minmax(0,1fr); align-items:center;
+    gap:10px; margin:10px 0}
+  .invest-row label{font-weight:600; white-space:nowrap}
+  .invest-row input{width:100%; border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; font-size:17px; background:#fff; color:var(--ink);
+    font-variant-numeric:tabular-nums}
+  .diff-line{margin:14px 0 4px; font-weight:700; white-space:nowrap;
+    font-variant-numeric:tabular-nums; overflow-x:auto}
+  .diff-line.ok{color:var(--green)}
+  .diff-line.bad{color:var(--red)}
+  .form-tools{display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 2px}
+  .confirm-list{margin:12px 0}
+  .confirm-list .inst-row>div:last-child{white-space:normal; text-align:right;
+    font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -357,6 +376,7 @@ function renderCollect(){
   html+='<div class="filters">'+
     chip("all","全部") + chip("overdue","逾期未收") + chip("ok","正常") +
     ((d.isShared||d.isAdmin)?'<button class="chip" id="changeNameBtn">換名字</button>':'')+
+    (canAddClient()?'<button class="chip" data-add-client="1">＋ 新增客戶</button>':'')+
     '<button class="chip" id="refreshBtn">↻ 重新整理</button>'+
     '<button class="chip" id="logoutBtn">登出</button></div>';
   if(!cases.length){
@@ -384,6 +404,7 @@ function renderCollect(){
     };
   });
   bindClearButtons();
+  bindAddClientButtons();
   bindTabs();
 }
 function chip(key,label){
@@ -597,12 +618,16 @@ function renderAll(){
     '</div>'+
     '<div class="meta" style="margin:0 2px 6px">逾期未填 '+(o.overdueCases||0)+' 件 · 已收利息合計 '+money(o.receivedInterest)+
     '（逾期以還款日是否已登記判斷，可能是漏登記）</div>';
+  if(canAddClient()){
+    html+='<button class="primary add-client-btn" data-add-client="1">＋ 新增客戶</button>';
+  }
   html+='<div class="section-title">進行中案件（全部）</div>';
   html+=(d.allCases||[]).map(allCaseCard).join("");
   if((d.settled||[]).length){
     html+='<div class="section-title">已結清案件</div>'+d.settled.map(allCaseCard).join("");
   }
   app.innerHTML=html;
+  bindAddClientButtons();
   bindTabs();
 }
 
@@ -744,6 +769,206 @@ function renderDetail(){
   document.getElementById("backBtn").onclick=function(){state.detail=null; renderList();};
   bindClearButtons();
 }
+
+/* ---------- 新增客戶（只在新版後端回應時顯示） ---------- */
+
+function canAddClient(){
+  return !state.demo && !!state.data && !!state.data.backendVersion &&
+    (state.data.backendFeatures||[]).indexOf("addClient")!==-1;
+}
+function bindAddClientButtons(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-add-client]"),function(b){
+    b.onclick=function(){ openAddClientSheet(); };
+  });
+}
+function shareholderNames(){
+  var holders=(state.data.shareholders&&state.data.shareholders.holders)||[];
+  var names=holders.map(function(h){return h.name;}).filter(Boolean);
+  return names.length?names:(state.data.collectors||[]);
+}
+function openAddClientSheet(prefill){
+  if(!canAddClient()) return;
+  var d=state.data;
+  var actor=state.selectedCollector||d.collector;
+  if(d.isShared && (d.collectors||[]).indexOf(actor)===-1){
+    toast("請先點選你的名字，再新增客戶",true);
+    state.tab="collect"; renderList();
+    return;
+  }
+  var v=prefill||{};
+  var names=shareholderNames();
+  var setters=v.setters||[];
+  var investments=v.investments||{};
+  sheet.innerHTML=
+    '<h2>新增客戶</h2>'+
+    '<div class="sub">操作者 '+esc(actor)+' · 送出後會自動建借款人分頁並加入客戶列表、股東分紅與設定分布</div>'+
+    '<label class="field"><span>借款人姓名（不能與既有案件重複）</span>'+
+    '<input type="text" id="acBorrower" value="'+esc(v.borrower||"")+'" placeholder="例：王小明"></label>'+
+    '<label class="field"><span>貸款金額（元）</span>'+
+    '<input type="number" id="acLoan" inputmode="numeric" min="1" value="'+esc(v.loanAmount||"")+'" placeholder="例：500000"></label>'+
+    '<label class="field"><span>還款模式</span>'+
+    '<select id="acMode">'+
+      '<option value="只繳息"'+(v.mode==="本息攤還"?"":" selected")+'>只繳息</option>'+
+      '<option value="本息攤還"'+(v.mode==="本息攤還"?" selected":"")+'>本息攤還</option>'+
+    '</select></label>'+
+    '<label class="field"><span>年利率 %（例：16 代表 16%）</span>'+
+    '<input type="number" id="acRate" inputmode="decimal" step="0.01" min="0" value="'+esc(v.annualRatePercent||"")+'" placeholder="例：16"></label>'+
+    '<label class="field"><span>期數（月）</span>'+
+    '<input type="number" id="acPeriods" inputmode="numeric" min="1" max="199" value="'+esc(v.periods||84)+'"></label>'+
+    '<label class="field"><span>還款起始日（第一期應繳日）</span>'+
+    '<input type="date" id="acStart" value="'+esc(v.startDate||todayStr())+'"></label>'+
+    '<label class="field"><span>設定人（收款人，可複選，至少一位）</span></label>'+
+    '<div class="check-grid">'+(d.collectors||[]).map(function(name){
+      return '<label class="check"><input type="checkbox" data-ac-setter="'+esc(name)+'"'+
+        (setters.indexOf(name)!==-1?" checked":"")+'><span>'+esc(name)+'</span></label>';
+    }).join("")+'</div>'+
+    '<label class="field"><span>每位股東出資金額（可填 0，合計必須等於貸款金額）</span></label>'+
+    names.map(function(name){
+      return '<div class="invest-row"><label for="acInv-'+esc(name)+'">'+esc(name)+'</label>'+
+        '<input type="number" id="acInv-'+esc(name)+'" data-ac-invest="'+esc(name)+
+        '" inputmode="numeric" min="0" value="'+esc(investments[name]==null?"":investments[name])+'" placeholder="0"></div>';
+    }).join("")+
+    '<div class="form-tools">'+
+      '<button class="chip" id="acAvgAll" type="button">五人平均分配</button>'+
+      '<button class="chip" id="acAvgFilled" type="button">只分給已填金額的人</button>'+
+      '<button class="chip" id="acClearInv" type="button">清除出資</button>'+
+    '</div>'+
+    '<div class="diff-line" id="acDiff"></div>'+
+    '<label class="field"><span>股數（選填，留空以出資人數計算）</span>'+
+    '<input type="number" id="acShares" inputmode="numeric" min="1" max="20" value="'+esc(v.shares||"")+'" placeholder="自動"></label>'+
+    '<label class="field"><span>綁約條件（選填）</span>'+
+    '<input type="text" id="acLock" list="acLockList" value="'+esc(v.lockTerm||"")+'" placeholder="例：1年/20%">'+
+    '<datalist id="acLockList"><option value="1年/20%"></option><option value="0.5年/20%"></option>'+
+    '<option value="1年/12%"></option></datalist></label>'+
+    '<div class="actions"><button class="cancel" id="acCancel">取消</button>'+
+    '<button class="primary" id="acNext">下一步：確認內容</button></div>';
+  backdrop.classList.add("open");
+  sheet.scrollTop=0;
+
+  function loanValue(){ return Number(document.getElementById("acLoan").value)||0; }
+  function investInputs(){
+    return Array.prototype.slice.call(document.querySelectorAll("[data-ac-invest]"));
+  }
+  function updateDiff(){
+    var total=investInputs().reduce(function(s,input){return s+(Number(input.value)||0);},0);
+    var loan=loanValue();
+    var diff=loan-total;
+    var el=document.getElementById("acDiff");
+    if(!loan && !total){
+      el.textContent="出資合計 $0";
+      el.className="diff-line";
+    }else if(diff===0){
+      el.textContent="出資合計 "+money(total)+"，與貸款金額一致 ✓";
+      el.className="diff-line ok";
+    }else{
+      el.textContent="出資合計 "+money(total)+"，與貸款金額差 "+money(Math.abs(diff))+
+        (diff>0?"（還少）":"（多了）");
+      el.className="diff-line bad";
+    }
+    return {total:total,loan:loan,diff:diff};
+  }
+  function splitInto(inputs){
+    var loan=loanValue();
+    if(!loan){ toast("先填貸款金額，再平均分配",true); return; }
+    if(!inputs.length){ toast("先在要出資的人欄位填任意金額，再按這個分配",true); return; }
+    var base=Math.floor(loan/inputs.length);
+    var remainder=loan-base*inputs.length;
+    inputs.forEach(function(input,i){ input.value=base+(i<remainder?1:0); });
+    updateDiff();
+  }
+  document.getElementById("acLoan").addEventListener("input",updateDiff);
+  investInputs().forEach(function(input){ input.addEventListener("input",updateDiff); });
+  document.getElementById("acAvgAll").onclick=function(){ splitInto(investInputs()); };
+  document.getElementById("acAvgFilled").onclick=function(){
+    splitInto(investInputs().filter(function(input){return Number(input.value)>0;}));
+  };
+  document.getElementById("acClearInv").onclick=function(){
+    investInputs().forEach(function(input){input.value="";});
+    updateDiff();
+  };
+  document.getElementById("acCancel").onclick=closeSheet;
+  document.getElementById("acNext").onclick=function(){
+    var payload=readAddClientForm(actor);
+    if(!payload) return;
+    openAddClientConfirm(payload);
+  };
+  updateDiff();
+}
+function readAddClientForm(actor){
+  var borrower=document.getElementById("acBorrower").value.trim();
+  var loanAmount=Number(document.getElementById("acLoan").value);
+  var mode=document.getElementById("acMode").value;
+  var annualRatePercent=Number(document.getElementById("acRate").value);
+  var periods=Number(document.getElementById("acPeriods").value);
+  var startDate=document.getElementById("acStart").value;
+  var setters=Array.prototype.slice.call(document.querySelectorAll("[data-ac-setter]:checked"))
+    .map(function(input){return input.getAttribute("data-ac-setter");});
+  var investments={};
+  var total=0;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-ac-invest]"),function(input){
+    var amount=input.value===""?0:Number(input.value);
+    investments[input.getAttribute("data-ac-invest")]=amount;
+    total+=amount;
+  });
+  var shares=document.getElementById("acShares").value;
+  var lockTerm=document.getElementById("acLock").value.trim();
+  function fail(msg){ toast(msg,true); return null; }
+  if(!borrower) return fail("借款人姓名要填");
+  if(!loanAmount || loanAmount<=0) return fail("貸款金額要填大於 0 的數字");
+  if(!annualRatePercent || annualRatePercent<=0 || annualRatePercent>100) return fail("年利率請填 0 到 100 之間的百分比");
+  if(!periods || Math.round(periods)!==periods || periods<1 || periods>199) return fail("期數請填 1 到 199 的整數");
+  if(!startDate) return fail("還款起始日要填");
+  if(!setters.length) return fail("設定人至少要選一位");
+  if(total!==loanAmount) return fail("出資合計與貸款金額差 "+money(Math.abs(loanAmount-total))+"，請調整到一致");
+  return {
+    action:"addClient", collector:actor, borrower:borrower, loanAmount:loanAmount,
+    mode:mode, annualRatePercent:annualRatePercent, periods:periods,
+    startDate:startDate, setters:setters, investments:investments,
+    shares:shares, lockTerm:lockTerm
+  };
+}
+function openAddClientConfirm(payload){
+  var investorLines=Object.keys(payload.investments)
+    .filter(function(name){return payload.investments[name]>0;})
+    .map(function(name){
+      return '<div class="inst-row"><div>'+esc(name)+' 出資</div><div>'+money(payload.investments[name])+'</div></div>';
+    }).join("");
+  sheet.innerHTML=
+    '<h2>確認新增客戶</h2>'+
+    '<div class="sub">請確認內容無誤。送出後會建分頁並加入彙總，操作者 '+esc(payload.collector)+'</div>'+
+    '<div class="confirm-list">'+
+      '<div class="inst-row"><div>借款人</div><div>'+esc(payload.borrower)+'</div></div>'+
+      '<div class="inst-row"><div>貸款金額</div><div>'+money(payload.loanAmount)+'</div></div>'+
+      '<div class="inst-row"><div>還款模式</div><div>'+esc(payload.mode)+'</div></div>'+
+      '<div class="inst-row"><div>年利率</div><div>'+esc(payload.annualRatePercent)+'%</div></div>'+
+      '<div class="inst-row"><div>期數</div><div>'+payload.periods+' 期</div></div>'+
+      '<div class="inst-row"><div>還款起始日</div><div>'+fmtDate(payload.startDate)+'</div></div>'+
+      '<div class="inst-row"><div>設定人（收款人）</div><div>'+esc(payload.setters.join("、"))+'</div></div>'+
+      investorLines+
+      '<div class="inst-row"><div>股數</div><div>'+(payload.shares?esc(payload.shares):"自動（出資人數）")+'</div></div>'+
+      '<div class="inst-row"><div>綁約條件</div><div>'+esc(payload.lockTerm||"未填")+'</div></div>'+
+    '</div>'+
+    '<div class="actions"><button class="cancel" id="acBack">返回修改</button>'+
+    '<button class="primary" id="acSubmit">確認新增</button></div>';
+  backdrop.classList.add("open");
+  sheet.scrollTop=0;
+  document.getElementById("acBack").onclick=function(){ openAddClientSheet(payload); };
+  document.getElementById("acSubmit").onclick=function(){
+    var btn=this;
+    btn.disabled=true; btn.textContent="新增中…";
+    api(payload).then(function(result){
+      state.data=result.updated;
+      state.detail=null;
+      state.tab="all";
+      closeSheet(); renderList(); window.scrollTo(0,0);
+      toast("已新增客戶："+payload.borrower);
+    }).catch(function(err){
+      btn.disabled=false; btn.textContent="確認新增";
+      toast(err.message,true);
+    });
+  };
+}
+
 
 /* ---------- 示範資料（未連線時預覽版面用） ---------- */
 function demoData(){
