@@ -60,6 +60,14 @@
   button.primary:disabled{opacity:.55}
   button.ghost{background:none; border:0; color:var(--muted); font-size:14px; cursor:pointer; padding:8px}
   .pay-btn{flex:none}
+  .correct-btn{flex:none; border:1px solid var(--red); background:#fff; color:var(--red);
+    border-radius:12px; padding:9px 12px; font-size:15px; font-weight:700; cursor:pointer;
+    white-space:nowrap}
+  td .correct-btn{padding:6px 10px; font-size:13px; margin-left:8px}
+  button.danger{background:var(--red); color:#fff; border:0; border-radius:12px;
+    padding:12px 18px; font-size:16px; font-weight:700; cursor:pointer}
+  button.danger:disabled{opacity:.55}
+  .sheet .actions .danger{flex:1; padding:15px}
   .empty,.notice{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
     padding:22px 18px; text-align:center; color:var(--muted)}
   .notice{text-align:left; color:var(--ink)}
@@ -375,6 +383,7 @@ function renderCollect(){
       openPaySheet(b.getAttribute("data-borrower"), Number(b.getAttribute("data-pay")));
     };
   });
+  bindClearButtons();
   bindTabs();
 }
 function chip(key,label){
@@ -408,6 +417,7 @@ function instRow(c,x){
   var sub, action="";
   if(x.paidDate){
     sub='<span class="done">✓ 已收 '+fmtDate(x.paidDate)+'</span>'+(x.note?' · '+esc(x.note):'');
+    if(canCorrect(c)) action=correctButton(c,x);
   }else if(x.status==="overdue"){
     sub='<span class="late">逾期未收</span> · 應繳 '+fmtDate(x.dueDate);
     action=payButton(c,x);
@@ -424,6 +434,22 @@ function instRow(c,x){
 }
 function payButton(c,x){
   return '<button class="primary pay-btn" data-borrower="'+esc(c.borrower)+'" data-pay="'+x.period+'">已收款</button>';
+}
+function canCorrect(c){
+  if(!state.data || !c) return false;
+  if(state.data.isAdmin) return true;
+  var actor=state.selectedCollector||state.data.collector;
+  return !!c.canCollect && (c.collectors||[]).indexOf(actor)!==-1;
+}
+function correctButton(c,x){
+  return '<button class="correct-btn" data-borrower="'+esc(c.borrower)+'" data-clear="'+x.period+'">更正</button>';
+}
+function bindClearButtons(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-clear]"),function(b){
+    b.onclick=function(){
+      openClearSheet(b.getAttribute("data-borrower"), Number(b.getAttribute("data-clear")));
+    };
+  });
 }
 
 /* ---------- 登記收款 ---------- */
@@ -478,6 +504,47 @@ function openPaySheet(borrower,period){
       toast("已登記 "+borrower+" 第 "+period+" 期收款");
     }).catch(function(err){
       btn.disabled=false; btn.textContent="確認登記收款";
+      toast(err.message,true);
+    });
+  };
+}
+function findClearInst(borrower,period){
+  if(state.detail && state.detail.borrower===borrower){
+    var detailInst=(state.detail.installments||[]).filter(function(i){return i.period===period;})[0];
+    if(detailInst) return {c:state.detail,x:detailInst};
+  }
+  return findInst(borrower,period);
+}
+function openClearSheet(borrower,period){
+  var found=findClearInst(borrower,period);
+  if(!found || !found.x.paidDate) return;
+  var c=found.c, x=found.x;
+  sheet.innerHTML=
+    '<h2>更正為未收款</h2>'+
+    '<div class="sub">'+esc(c.borrower)+' · 第 '+x.period+' 期 · 原收款日 '+fmtDate(x.paidDate)+
+      ' · 應收 '+money(x.amountDue)+'</div>'+
+    '<p>確定要把這一期更正為未收款嗎？確認後會清除實際收款日與多還本金，備註會保留。</p>'+
+    '<div class="actions"><button class="cancel" id="cancelClearBtn">取消</button>'+
+    '<button class="danger" id="confirmClearBtn">確認更正</button></div>';
+  backdrop.classList.add("open");
+  document.getElementById("cancelClearBtn").onclick=closeSheet;
+  document.getElementById("confirmClearBtn").onclick=function(){
+    var btn=this;
+    if(state.demo){
+      closeSheet(); toast("示範模式：正式版會更正為未收款"); return;
+    }
+    var wasDetail=!!state.detail && state.detail.borrower===borrower;
+    btn.disabled=true; btn.textContent="更正中…";
+    api({
+      action:"clear", borrower:borrower, period:period,
+      collector:state.selectedCollector||state.data.collector
+    }).then(function(result){
+      state.data=result.updated;
+      closeSheet();
+      if(wasDetail) openDetail(borrower); else renderList();
+      toast("已更正為未收款："+borrower+" 第 "+period+" 期");
+    }).catch(function(err){
+      btn.disabled=false; btn.textContent="確認更正";
       toast(err.message,true);
     });
   };
@@ -665,7 +732,7 @@ function renderDetail(){
     '<th>月付總額</th><th>實際收款日</th><th>多還本金</th><th>本金餘額</th><th>備註</th></tr>'+
     c.installments.map(function(x){
       var paid=x.paidDate
-        ? '<td class="done">'+fmtDate(x.paidDate)+'</td>'
+        ? '<td class="done">'+fmtDate(x.paidDate)+(canCorrect(c)?correctButton(c,x):'')+'</td>'
         : (x.status==="overdue"||x.status==="dueToday"
           ? '<td class="late">未收</td>' : '<td>—</td>');
       return '<tr><td>'+x.period+'</td><td>'+fmtDate(x.dueDate)+'</td><td>'+money(x.principal)+
@@ -675,6 +742,7 @@ function renderDetail(){
     }).join("")+'</table></div>';
   app.innerHTML=html;
   document.getElementById("backBtn").onclick=function(){state.detail=null; renderList();};
+  bindClearButtons();
 }
 
 /* ---------- 示範資料（未連線時預覽版面用） ---------- */
