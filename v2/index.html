@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>收款進度V2</title>
+<meta name="theme-color" content="#14532d">
+<style>
+  :root{
+    --bg:#f4f6f4; --card:#fff; --ink:#17211a; --muted:#68736b; --line:#e2e8e2;
+    --green:#166534; --green-soft:#e7f4ea; --red:#b42318; --red-soft:#fdecea;
+    --amber:#b54708; --amber-soft:#fff3e0; --radius:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    font-size:16px; line-height:1.45}
+  .wrap{max-width:560px; margin:0 auto; padding:16px 14px calc(28px + env(safe-area-inset-bottom))}
+  header{display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin:6px 2px 14px}
+  h1{font-size:24px; margin:0}
+  .sub{color:var(--muted); font-size:14px; margin-top:2px}
+  .icon-btn{border:1px solid var(--line); background:var(--card); border-radius:999px;
+    width:42px; height:42px; font-size:18px; cursor:pointer; flex:none}
+  .summary{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:14px}
+  .stat{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:12px 8px; min-width:0}
+  .stat .label{color:var(--muted); font-size:13px; white-space:nowrap}
+  .stat .value{font-size:clamp(14px,4vw,20px); font-weight:700; margin-top:2px;
+    white-space:nowrap; font-variant-numeric:tabular-nums; letter-spacing:-.02em}
+  .stat.alert .value{color:var(--red)}
+  .filters{display:flex; gap:8px; margin:0 0 14px; overflow-x:auto; padding-bottom:2px}
+  .chip{border:1px solid var(--line); background:var(--card); color:var(--ink);
+    border-radius:999px; padding:9px 16px; font-size:15px; cursor:pointer; white-space:nowrap}
+  .chip.active{background:var(--green); border-color:var(--green); color:#fff; font-weight:600}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px; margin-bottom:12px}
+  .card-top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px}
+  .card-top>*{min-width:0}
+  .borrower{font-size:20px; font-weight:700}
+  .meta{color:var(--muted); font-size:14px; margin-top:2px; font-variant-numeric:tabular-nums}
+  .badge{font-size:13px; font-weight:600; border-radius:999px; padding:4px 10px; white-space:nowrap;
+    font-variant-numeric:tabular-nums}
+  .badge.overdue{background:var(--red-soft); color:var(--red)}
+  .badge.ok{background:var(--green-soft); color:var(--green)}
+  .grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; margin:14px 0 4px}
+  .grid .label{color:var(--muted); font-size:13px}
+  .grid .value{font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums}
+  .progress{height:8px; background:#edf1ed; border-radius:999px; overflow:hidden; margin:12px 0 6px}
+  .progress i{display:block; height:100%; background:var(--green); border-radius:999px}
+  .inst{border-top:1px solid var(--line); padding:12px 0 2px; margin-top:10px}
+  .inst-row{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0}
+  .inst-row>div:last-child{white-space:nowrap; font-variant-numeric:tabular-nums}
+  .inst-row + .inst-row{border-top:1px dashed var(--line)}
+  .inst-main{font-weight:600}
+  .inst-sub{color:var(--muted); font-size:14px}
+  .inst-sub .late{color:var(--red); font-weight:600}
+  .inst-sub .done{color:var(--green); font-weight:600}
+  button.primary{background:var(--green); color:#fff; border:0; border-radius:12px;
+    padding:12px 18px; font-size:16px; font-weight:700; cursor:pointer}
+  button.primary:disabled{opacity:.55}
+  button.ghost{background:none; border:0; color:var(--muted); font-size:14px; cursor:pointer; padding:8px}
+  .pay-btn{flex:none}
+  .dividend-btn{padding:8px 14px; font-size:14px; white-space:nowrap}
+  .inst-actions{display:flex; flex-direction:column; gap:6px; align-items:stretch; flex:none}
+  .inst-actions .dividend-btn{border:1px solid var(--green); background:var(--green-soft); color:var(--green);
+    border-radius:12px; font-weight:700; cursor:pointer}
+  td .dividend-btn{border:1px solid var(--green); background:var(--green-soft); color:var(--green);
+    border-radius:10px; font-weight:700; cursor:pointer; padding:6px 10px; font-size:13px; margin-left:8px}
+  .dividend-row{margin-top:10px}
+  .correct-btn{flex:none; border:1px solid var(--red); background:#fff; color:var(--red);
+    border-radius:12px; padding:9px 12px; font-size:15px; font-weight:700; cursor:pointer;
+    white-space:nowrap}
+  td .correct-btn{padding:6px 10px; font-size:13px; margin-left:8px}
+  button.danger{background:var(--red); color:#fff; border:0; border-radius:12px;
+    padding:12px 18px; font-size:16px; font-weight:700; cursor:pointer}
+  button.danger:disabled{opacity:.55}
+  .sheet .actions .danger{flex:1; padding:15px}
+  .empty,.notice{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:22px 18px; text-align:center; color:var(--muted)}
+  .notice{text-align:left; color:var(--ink)}
+  .notice ol{margin:10px 0 0; padding-left:22px}
+  .notice li{margin:6px 0}
+  label.field{display:block; margin:14px 0}
+  label.field span{display:block; font-size:14px; color:var(--muted); margin-bottom:6px}
+  input[type="text"],input[type="password"],input[type="number"],input[type="date"],input[type="url"]{
+    width:100%; border:1px solid var(--line); border-radius:12px; padding:13px 14px;
+    font-size:17px; background:#fff; color:var(--ink)}
+  input:focus{outline:2px solid var(--green); outline-offset:1px; border-color:var(--green)}
+  .check{display:flex; gap:10px; align-items:flex-start; font-size:15px; margin:12px 0}
+  .check input{width:20px; height:20px; margin-top:1px}
+  .sheet-backdrop{position:fixed; inset:0; background:rgba(10,20,12,.45); display:none; z-index:20}
+  .sheet-backdrop.open{display:block}
+  .sheet{position:absolute; left:0; right:0; bottom:0; background:#fff;
+    border-radius:22px 22px 0 0; padding:20px 18px calc(20px + env(safe-area-inset-bottom));
+    max-height:92dvh; overflow-y:auto}
+  @media (min-width:640px){
+    .sheet{left:50%; right:auto; bottom:auto; top:50%; transform:translate(-50%,-50%);
+      width:480px; border-radius:22px}
+  }
+  .sheet h2{margin:0 0 4px; font-size:21px}
+  .sheet .actions{display:flex; gap:10px; margin-top:18px}
+  .sheet .actions .primary{flex:1; padding:15px}
+  .sheet .actions .cancel{flex:none; border:1px solid var(--line); background:#fff;
+    border-radius:12px; padding:15px 18px; font-size:16px; cursor:pointer}
+  .toast{position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom));
+    transform:translate(-50%,20px); background:#17211a; color:#fff; border-radius:999px;
+    padding:12px 20px; font-size:15px; opacity:0; pointer-events:none; transition:.25s; z-index:30;
+    max-width:92vw; text-align:center}
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+  .toast.error{background:var(--red)}
+  .spinner{width:34px; height:34px; border:4px solid var(--line); border-top-color:var(--green);
+    border-radius:50%; margin:44px auto; animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .demo-tag{display:inline-block; background:var(--amber-soft); color:var(--amber);
+    font-size:13px; font-weight:700; border-radius:999px; padding:3px 10px; margin-bottom:10px}
+  .tabs{display:flex; gap:6px; background:#e9eee9; border-radius:14px; padding:5px; margin-bottom:14px}
+  .tabs button{flex:1; border:0; background:transparent; border-radius:10px; padding:11px 2px;
+    font-size:15px; color:var(--muted); cursor:pointer; white-space:nowrap}
+  .tabs button.active{background:#fff; color:var(--ink); font-weight:700; box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .section-title{font-size:18px; font-weight:700; margin:20px 2px 10px}
+  .table-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius); background:#fff; margin-bottom:12px}
+  table{border-collapse:collapse; width:100%; font-size:14px; white-space:nowrap;
+    font-variant-numeric:tabular-nums}
+  th,td{padding:10px 8px; text-align:right; border-bottom:1px solid var(--line)}
+  th{background:#f7f9f7; color:var(--muted); font-weight:600}
+  th:first-child,td:first-child{text-align:left; position:sticky; left:0; background:#fff}
+  th:first-child{background:#f7f9f7}
+  tr.total td{font-weight:700; background:var(--green-soft)}
+  td.late{color:var(--red); font-weight:600}
+  td.done{color:var(--green); font-weight:600}
+  .detail-btn{width:100%; margin-top:12px; border:1px solid var(--line); background:#f7f9f7;
+    border-radius:12px; padding:12px; font-size:15px; font-weight:600; cursor:pointer}
+  .back-btn{border:0; background:none; color:var(--green); font-size:16px; font-weight:600;
+    cursor:pointer; padding:4px 0 12px}
+  .name-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .name-btn{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px 14px; text-align:left; cursor:pointer; font-size:19px; font-weight:700; color:var(--ink)}
+  .name-btn .meta{font-weight:400}
+  .foot{text-align:center; color:var(--muted); font-size:13px; margin-top:18px}
+  select{width:100%; border:1px solid var(--line); border-radius:12px; padding:13px 14px;
+    font-size:17px; background:#fff; color:var(--ink)}
+  .add-client-btn{width:100%; margin-bottom:14px; padding:15px}
+  .check-grid{display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; margin:6px 0 4px}
+  .check-grid .check{margin:6px 0}
+  .invest-row{display:grid; grid-template-columns:84px minmax(0,1fr); align-items:center;
+    gap:10px; margin:10px 0}
+  .invest-row label{font-weight:600; white-space:nowrap}
+  .invest-row input{width:100%; border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; font-size:17px; background:#fff; color:var(--ink);
+    font-variant-numeric:tabular-nums}
+  .diff-line{margin:14px 0 4px; font-weight:700; white-space:nowrap;
+    font-variant-numeric:tabular-nums; overflow-x:auto}
+  .diff-line.ok{color:var(--green)}
+  .diff-line.bad{color:var(--red)}
+  .form-tools{display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 2px}
+  .confirm-list{margin:12px 0}
+  .confirm-list .inst-row>div:last-child{white-space:normal; text-align:right;
+    font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>收款進度V2</h1>
+      <div class="sub" id="subtitle">放貸案件 · 設定人收款登記</div>
+    </div>
+    <button class="icon-btn" id="settingsBtn" title="設定" aria-label="設定">⚙️</button>
+  </header>
+  <main id="app"><div class="spinner"></div></main>
+  <div class="foot">資料來源：放貸記錄表（Google 試算表）</div>
+</div>
+
+<div class="sheet-backdrop" id="backdrop">
+  <div class="sheet" role="dialog" aria-modal="true" id="sheet"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* 部署 Apps Script 後，也可以把 /exec 網址直接填在這裡，
+   之後開啟頁面就不用再手動設定。留空則第一次開啟時會請你貼上。 */
+var API_URL = "https://script.google.com/macros/s/AKfycbyD7xv4dQ_BVvmCZBctS-OpQXOIGrIC2GeIH1vsjtxMIQpSk5x6z7E0pnNqs_XYjK0HvA/exec";
+
+var state = {
+  apiUrl: API_URL, // V2 固定連 V2 後端，不讀正式版儲存的網址
+  code: sessionStorage.getItem("lendingCode") || localStorage.getItem("lendingCode") || "",
+  data: null,
+  filter: "all",
+  tab: "collect",
+  detail: null,
+  selectedCollector: localStorage.getItem("lendingCollector") || "",
+  demo: false
+};
+var app = document.getElementById("app");
+var backdrop = document.getElementById("backdrop");
+var sheet = document.getElementById("sheet");
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function money(n){return "$"+Math.round(Number(n)||0).toLocaleString("en-US");}
+function moneyWan(n){
+  var value=Math.round(Number(n)||0);
+  if(Math.abs(value)<10000) return money(value);
+  var text=(Math.abs(value)/10000).toFixed(4).replace(/\.?0+$/,"");
+  return (value<0?"-":"")+"$"+text+"萬";
+}
+function fmtDate(s){
+  if(!s) return "—";
+  var p=s.split("-"); return p[0]+"/"+Number(p[1])+"/"+Number(p[2]);
+}
+function dividendSummaryText(c){
+  if(!c) return "未分紅";
+  var n=c.dividendPaidCount||0;
+  if(!n) return "未分紅";
+  var last=c.lastDividendDate||c.distributedDividendDate;
+  return "已分紅 "+n+" 期"+(last?" · 最後 "+fmtDate(last):"");
+}
+function distributedDividendText(c){return dividendSummaryText(c);}
+function todayStr(){
+  var d=new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+var toastTimer=null;
+function toast(msg,isError){
+  var t=document.getElementById("toast");
+  t.textContent=msg; t.className="toast show"+(isError?" error":"");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){t.className="toast";},3400);
+}
+
+function api(payload){
+  payload.code=state.code;
+  return fetch(state.apiUrl,{
+    method:"POST",
+    headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify(payload)
+  }).then(function(r){
+    if(!r.ok) throw new Error("連線失敗（HTTP "+r.status+"）");
+    return r.json();
+  }).then(function(json){
+    if(!json.ok) throw new Error(json.error||"發生錯誤");
+    return json.data;
+  });
+}
+
+/* ---------- 畫面 ---------- */
+
+function renderSetup(){
+  document.getElementById("subtitle").textContent="第一次使用，先完成連線設定";
+  app.innerHTML=
+    '<div class="notice">'+
+    '<strong>連到你的 Google 試算表</strong>'+
+    '<ol>'+
+    '<li>把 <code>Code.gs</code> 貼到 Apps Script，設定好每個人的代碼（指令碼屬性）。</li>'+
+    '<li>部署為「網頁應用程式」，存取權選「所有人」。</li>'+
+    '<li>把部署網址（<code>/exec</code> 結尾）貼在下面，之後這支手機就會記住。</li>'+
+    '</ol>'+
+    '<label class="field"><span>Apps Script 部署網址</span>'+
+    '<input type="url" id="apiInput" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(state.apiUrl)+'"></label>'+
+    '<button class="primary" id="saveApi" style="width:100%">儲存並繼續</button>'+
+    '<div style="text-align:center;margin-top:10px"><button class="ghost" id="demoBtn">先看示範版面</button></div>'+
+    '</div>';
+  document.getElementById("saveApi").onclick=function(){
+    var v=document.getElementById("apiInput").value.trim();
+    if(!/^https:\/\/script\.google\.com\//.test(v)){toast("網址看起來不像 Apps Script 部署網址",true);return;}
+    state.apiUrl=v; localStorage.setItem("lendingApiUrl",v);
+    renderLogin();
+  };
+  document.getElementById("demoBtn").onclick=function(){
+    state.demo=true; state.data=demoData(); renderList();
+  };
+}
+
+function renderLogin(){
+  document.getElementById("subtitle").textContent="輸入共用登入碼，登入後點你的名字看收款進度";
+  app.innerHTML=
+    '<div class="card">'+
+    '<label class="field"><span>登入碼</span>'+
+    '<input type="password" id="codeInput" inputmode="numeric" autocomplete="current-password" placeholder="請輸入登入碼"></label>'+
+    '<label class="check"><input type="checkbox" id="remember" checked><span>在這支手機記住代碼</span></label>'+
+    '<button class="primary" id="loginBtn" style="width:100%">登入</button>'+
+    '</div>';
+  var input=document.getElementById("codeInput");
+  input.focus();
+  function go(){
+    var code=input.value.trim();
+    if(!code){toast("請輸入代碼",true);return;}
+    state.code=code;
+    if(document.getElementById("remember").checked) localStorage.setItem("lendingCode",code);
+    sessionStorage.setItem("lendingCode",code);
+    load();
+  }
+  document.getElementById("loginBtn").onclick=go;
+  input.addEventListener("keydown",function(e){if(e.key==="Enter")go();});
+}
+
+function load(){
+  app.innerHTML='<div class="spinner"></div>';
+  api({action:"list"}).then(function(data){
+    state.data=data; state.demo=false; renderList();
+  }).catch(function(err){
+    if(/代碼/.test(err.message)){
+      state.code=""; localStorage.removeItem("lendingCode"); sessionStorage.removeItem("lendingCode");
+      toast(err.message,true); renderLogin();
+    }else{
+      app.innerHTML='<div class="empty">讀不到資料：'+esc(err.message)+
+        '<br><br><button class="primary" onclick="load()">再試一次</button></div>';
+    }
+  });
+}
+
+function tabsHtml(){
+  var tabs=[["collect","我的收款"],["all","全部投資"],["holders","股東分紅"],["setters","設定分布"]];
+  return '<nav class="tabs">'+tabs.map(function(t){
+    return '<button data-tab="'+t[0]+'" class="'+(state.tab===t[0]?"active":"")+'">'+t[1]+'</button>';
+  }).join("")+'</nav>';
+}
+function bindTabs(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"),function(b){
+    b.onclick=function(){state.tab=b.getAttribute("data-tab"); state.detail=null; renderList(); window.scrollTo(0,0);};
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-detail]"),function(b){
+    b.onclick=function(){openDetail(b.getAttribute("data-detail"));};
+  });
+}
+function renderList(){
+  if(state.detail) return renderDetail();
+  if(state.tab==="all") return renderAll();
+  if(state.tab==="holders") return renderHolders();
+  if(state.tab==="setters") return renderSetters();
+  return renderCollect();
+}
+function caseCollector(c){return c.collector||(c.collectors&&c.collectors[0])||"";}
+function caseSetters(c){return c.setters&&c.setters.length?c.setters:(c.collectors||[]);}
+function collectorCases(name){
+  return (state.data.allCases||state.data.cases).filter(function(c){
+    return caseCollector(c)===name;});
+}
+function renderNamePicker(){
+  var d=state.data;
+  document.getElementById("subtitle").textContent="點你的名字，看自己的收款進度";
+  var names=d.collectors||[];
+  var html=tabsHtml();
+  if(state.demo) html+='<span class="demo-tag">示範資料（不是真的案件）</span>';
+  html+='<div class="name-grid">'+names.map(function(name){
+    var mine=collectorCases(name);
+    var overdue=mine.reduce(function(s,c){return s+c.overdueAmount;},0);
+    return '<button class="name-btn" data-name="'+esc(name)+'">'+esc(name)+
+      '<div class="meta">負責 '+mine.length+' 件'+(overdue?' · 逾期未收 '+money(overdue):' · 無逾期')+'</div></button>';
+  }).join("")+'</div>';
+  app.innerHTML=html;
+  bindTabs();
+  Array.prototype.forEach.call(document.querySelectorAll("[data-name]"),function(b){
+    b.onclick=function(){
+      state.selectedCollector=b.getAttribute("data-name");
+      localStorage.setItem("lendingCollector",state.selectedCollector);
+      renderList(); window.scrollTo(0,0);
+    };
+  });
+}
+function renderCollect(){
+  var d=state.data;
+  var pickable=d.isShared||d.isAdmin;
+  if(!pickable) state.selectedCollector=d.collector;
+  if(pickable && (!state.selectedCollector || (d.collectors||[]).indexOf(state.selectedCollector)===-1)){
+    return renderNamePicker();
+  }
+  var mine=collectorCases(state.selectedCollector).slice().sort(function(a,b){
+    if(b.overdueAmount!==a.overdueAmount) return b.overdueAmount-a.overdueAmount;
+    return String(a.nextDueDate||"9999").localeCompare(String(b.nextDueDate||"9999"));
+  });
+  d.summary={
+    caseCount:mine.length,
+    overdueCount:mine.reduce(function(s,c){return s+c.overdueCount;},0),
+    overdueAmount:mine.reduce(function(s,c){return s+c.overdueAmount;},0),
+    monthlyAmount:mine.reduce(function(s,c){return s+c.monthlyAmount;},0)
+  };
+  document.getElementById("subtitle").textContent=
+    state.selectedCollector+" 負責收款的案件 · "+fmtDate(d.today);
+  var cases=mine.filter(function(c){
+    if(state.filter==="overdue") return c.overdueCount>0;
+    if(state.filter==="ok") return c.overdueCount===0;
+    return true;
+  });
+  var html=tabsHtml();
+  if(state.demo) html+='<span class="demo-tag">示範資料（不是真的案件）</span>';
+  html+='<div class="summary">'+
+    '<div class="stat"><div class="label">負責案件</div><div class="value">'+d.summary.caseCount+' 件</div></div>'+
+    '<div class="stat alert"><div class="label">逾期未收</div><div class="value">'+money(d.summary.overdueAmount)+'</div></div>'+
+    '<div class="stat"><div class="label">每月應收</div><div class="value">'+money(d.summary.monthlyAmount)+'</div></div>'+
+    '</div>';
+  html+='<div class="filters">'+
+    chip("all","全部") + chip("overdue","逾期未收") + chip("ok","正常") +
+    ((d.isShared||d.isAdmin)?'<button class="chip" id="changeNameBtn">換名字</button>':'')+
+    (canAddClient()?'<button class="chip" data-add-client="1">＋ 新增客戶</button>':'')+
+    '<button class="chip" id="refreshBtn">↻ 重新整理</button>'+
+    '<button class="chip" id="logoutBtn">登出</button></div>';
+  if(!cases.length){
+    html+='<div class="empty">這個分類目前沒有案件。</div>';
+  }else{
+    html+=cases.map(caseCard).join("");
+  }
+  app.innerHTML=html;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-filter]"),function(b){
+    b.onclick=function(){state.filter=b.getAttribute("data-filter"); renderList();};
+  });
+  var changeBtn=document.getElementById("changeNameBtn");
+  if(changeBtn) changeBtn.onclick=function(){
+    state.selectedCollector=""; localStorage.removeItem("lendingCollector"); renderList();
+  };
+  document.getElementById("refreshBtn").onclick=function(){ state.demo?renderList():load(); };
+  document.getElementById("logoutBtn").onclick=function(){
+    state.code=""; state.data=null; state.demo=false; state.selectedCollector=""; localStorage.removeItem("lendingCollector");
+    localStorage.removeItem("lendingCode"); sessionStorage.removeItem("lendingCode");
+    state.apiUrl?renderLogin():renderSetup();
+  };
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pay]"),function(b){
+    b.onclick=function(){
+      openPaySheet(b.getAttribute("data-borrower"), Number(b.getAttribute("data-pay")));
+    };
+  });
+  bindClearButtons();
+  bindDividendButtons();
+  bindAddClientButtons();
+  bindTabs();
+}
+function chip(key,label){
+  return '<button class="chip'+(state.filter===key?" active":"")+'" data-filter="'+key+'">'+label+'</button>';
+}
+
+function caseCard(c){
+  var pct=c.totalPeriods?Math.round(c.paidCount/c.totalPeriods*100):0;
+  var badge=c.overdueCount>0
+    ? '<span class="badge overdue">逾期 '+c.overdueCount+' 期</span>'
+    : '<span class="badge ok">正常</span>';
+  var inst=c.installments.map(function(x){return instRow(c,x);}).join("");
+  return '<section class="card">'+
+    '<div class="card-top"><div><div class="borrower">'+esc(c.borrower)+'</div>'+
+    '<div class="meta">設定人 '+esc(caseSetters(c).join("、"))+' · 收款人 '+esc(caseCollector(c))+' · '+esc(c.mode)+'</div></div>'+badge+'</div>'+
+    '<div class="grid">'+
+      '<div><div class="label">每月應收</div><div class="value">'+money(c.monthlyAmount)+'</div></div>'+
+      '<div><div class="label">本金餘額</div><div class="value">'+money(c.balance)+'</div></div>'+
+      '<div><div class="label">下次應繳</div><div class="value">'+fmtDate(c.nextDueDate)+'</div></div>'+
+      '<div><div class="label">上次收款</div><div class="value">'+fmtDate(c.lastPaidDate)+'</div></div>'+
+      '<div><div class="label">分紅進度</div><div class="value">'+dividendSummaryText(c)+'</div></div>'+
+    '</div>'+
+    '<div class="progress"><i style="width:'+pct+'%"></i></div>'+
+    '<div class="meta">已收 '+c.paidCount+' / '+c.totalPeriods+' 期（'+pct+'%）'+
+      (c.overdueCount?' · 逾期未收 '+money(c.overdueAmount):'')+'</div>'+
+    '<div class="inst">'+inst+'</div>'+
+    '<button class="detail-btn" data-detail="'+esc(c.borrower)+'">查看全部明細（貸款資料・股東出資・每期紀錄）</button>'+
+    '</section>';
+}
+
+function instRow(c,x){
+  var sub, action="";
+  if(x.paidDate){
+    sub='<span class="done">✓ 已收 '+fmtDate(x.paidDate)+'</span>'+(x.note?' · '+esc(x.note):'');
+    if(canCorrect(c)) action=correctButton(c,x);
+  }else if(x.status==="overdue"){
+    sub='<span class="late">逾期未收</span> · 應繳 '+fmtDate(x.dueDate);
+    action=payButton(c,x);
+  }else if(x.status==="dueToday"){
+    sub='<span class="late">今天應繳</span> · '+fmtDate(x.dueDate);
+    action=payButton(c,x);
+  }else{
+    sub='應繳 '+fmtDate(x.dueDate);
+    action=payButton(c,x);
+  }
+  var div=dividendStatusText(x);
+  if(div) sub+=' · <span class="done">'+esc(div)+'</span>';
+  var actions=action+dividendButton(c,x);
+  return '<div class="inst-row"><div>'+
+    '<div class="inst-main">第 '+x.period+' 期 · '+money(x.amountDue)+'</div>'+
+    '<div class="inst-sub">'+sub+'</div></div>'+
+    (actions?'<div class="inst-actions">'+actions+'</div>':'')+'</div>';
+}
+function dividendStatusText(x){
+  if(!x) return "";
+  if(x.dividendDate) return "已分紅 "+fmtDate(x.dividendDate);
+  if(x.dividendText) return "已分紅（"+x.dividendText+"）";
+  return "";
+}
+function payButton(c,x){
+  return '<button class="primary pay-btn" data-borrower="'+esc(c.borrower)+'" data-pay="'+x.period+'">已收款</button>';
+}
+function canCorrect(c){
+  if(!state.data || !c) return false;
+  if(state.data.isAdmin) return true;
+  var actor=state.selectedCollector||state.data.collector;
+  return !!c.canCollect && caseCollector(c)===actor;
+}
+function correctButton(c,x){
+  return '<button class="correct-btn" data-borrower="'+esc(c.borrower)+'" data-clear="'+x.period+'">更正</button>';
+}
+
+/* ---------- 逐期登記已分紅（如同已收款：每期點選跳日期視窗） ---------- */
+function canMarkDividend(c){
+  if(!state.data || !c || c.status==="已結清") return false;
+  if(!state.demo && (state.data.backendFeatures||[]).indexOf("dividendPerPeriod")===-1) return false;
+  if(state.data.isAdmin) return true;
+  var actor=state.selectedCollector||state.data.collector;
+  return caseCollector(c)===actor;
+}
+function dividendButton(c,x){
+  if(!canMarkDividend(c) || !x) return "";
+  var label=(x.dividendDate||x.dividendText) ? "更正分紅日" : "已分紅";
+  return '<button class="dividend-btn" data-borrower="'+esc(c.borrower)+
+    '" data-dividend="'+x.period+'">'+label+'</button>';
+}
+function bindDividendButtons(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-dividend]"),function(b){
+    b.onclick=function(){
+      openDividendSheet(b.getAttribute("data-borrower"), Number(b.getAttribute("data-dividend")));
+    };
+  });
+}
+function findCase(borrower){
+  if(state.detail && state.detail.borrower===borrower) return state.detail;
+  var pool=(state.data.allCases||state.data.cases||[]).concat(state.data.settled||[]);
+  return pool.filter(function(x){return x.borrower===borrower;})[0]||null;
+}
+function openDividendSheet(borrower,period){
+  var c=findCase(borrower);
+  if(!c) return;
+  var x=(c.installments||[]).filter(function(i){return i.period===period;})[0]||{};
+  var current=dividendStatusText(x);
+  sheet.innerHTML=
+    '<h2>'+esc(c.borrower)+' · 第 '+period+' 期已分紅</h2>'+
+    '<div class="sub">收款人 '+esc(caseCollector(c))+
+      (current?' · 目前'+esc(current):' · 目前未分紅')+'</div>'+
+    '<label class="field"><span>已分紅日期（留空送出＝清除該期，未分紅）</span>'+
+    '<input type="date" id="dividendDate" value="'+esc(x.dividendDate||todayStr())+'"></label>'+
+    '<div class="actions"><button class="cancel" id="cancelDividendBtn">取消</button>'+
+    '<button class="primary" id="submitDividendBtn">確認登記已分紅</button></div>';
+  backdrop.classList.add("open");
+  document.getElementById("cancelDividendBtn").onclick=closeSheet;
+  document.getElementById("submitDividendBtn").onclick=function(){
+    var btn=this;
+    var date=document.getElementById("dividendDate").value;
+    if(date && !/^\d{4}-\d{2}-\d{2}$/.test(date)){toast("已分紅日期請填日期，或留空表示未分紅",true);return;}
+    if(state.demo){
+      closeSheet(); toast("示範模式：正式版會寫回試算表 J 欄第 "+period+" 期"); return;
+    }
+    var wasDetail=!!state.detail && state.detail.borrower===borrower;
+    btn.disabled=true; btn.textContent="登記中…";
+    api({
+      action:"submitDividend", borrower:borrower, period:period,
+      collector:state.selectedCollector||state.data.collector,
+      dividendDate:date
+    }).then(function(result){
+      state.data=result.updated;
+      closeSheet();
+      if(wasDetail) openDetail(borrower); else renderList();
+      toast(date ? "已登記 "+borrower+" 第 "+period+" 期已分紅 "+fmtDate(date)
+                 : "已清除 "+borrower+" 第 "+period+" 期已分紅日期（未分紅）");
+    }).catch(function(err){
+      btn.disabled=false; btn.textContent="確認登記已分紅";
+      toast(err.message,true);
+    });
+  };
+}
+
+function bindClearButtons(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-clear]"),function(b){
+    b.onclick=function(){
+      openClearSheet(b.getAttribute("data-borrower"), Number(b.getAttribute("data-clear")));
+    };
+  });
+}
+
+/* ---------- 登記收款 ---------- */
+
+function findInst(borrower,period){
+  var pool=(state.data.allCases||state.data.cases).concat(state.data.settled||[]);
+  var c=pool.filter(function(x){return x.borrower===borrower;})[0];
+  if(!c) return null;
+  var x=c.installments.filter(function(i){return i.period===period;})[0];
+  return x?{c:c,x:x}:null;
+}
+
+function openPaySheet(borrower,period){
+  var found=findInst(borrower,period);
+  if(!found) return;
+  var c=found.c, x=found.x;
+  sheet.innerHTML=
+    '<h2>'+esc(c.borrower)+' · 第 '+x.period+' 期</h2>'+
+    '<div class="sub">應繳 '+fmtDate(x.dueDate)+' · 應收 '+money(x.amountDue)+
+      '（利息 '+money(x.interest)+(x.principal?' + 本金 '+money(x.principal):'')+'）</div>'+
+    '<label class="field"><span>實際收款日</span><input type="date" id="paidDate" value="'+todayStr()+'"></label>'+
+    '<label class="field"><span>實收金額（和應收不同才需要改）</span>'+
+    '<input type="number" id="actualAmount" inputmode="numeric" value="'+x.amountDue+'"></label>'+
+    '<label class="field"><span>多還本金（沒有就留空）</span>'+
+    '<input type="number" id="extraPrincipal" inputmode="numeric" placeholder="0"></label>'+
+    '<label class="field"><span>備註（選填）</span>'+
+    '<input type="text" id="note" placeholder="例：匯款、現金、晚幾天補齊"></label>'+
+    '<label class="check"><input type="checkbox" id="overwrite"><span>這一期之前登記錯了，覆蓋原登記</span></label>'+
+    '<div class="actions"><button class="cancel" id="cancelBtn">取消</button>'+
+    '<button class="primary" id="submitBtn">確認登記收款</button></div>';
+  backdrop.classList.add("open");
+  document.getElementById("cancelBtn").onclick=closeSheet;
+  document.getElementById("submitBtn").onclick=function(){
+    var btn=this;
+    var payload={
+      action:"submit", borrower:borrower, period:period,
+      collector:state.selectedCollector||state.data.collector,
+      paidDate:document.getElementById("paidDate").value,
+      actualAmount:document.getElementById("actualAmount").value,
+      extraPrincipal:document.getElementById("extraPrincipal").value,
+      note:document.getElementById("note").value,
+      overwrite:document.getElementById("overwrite").checked
+    };
+    if(!payload.paidDate){toast("請填實際收款日",true);return;}
+    if(state.demo){
+      closeSheet(); toast("示範模式：正式版會寫回試算表"); return;
+    }
+    btn.disabled=true; btn.textContent="登記中…";
+    api(payload).then(function(result){
+      state.data=result.updated;
+      closeSheet(); renderList();
+      toast("已登記 "+borrower+" 第 "+period+" 期收款");
+    }).catch(function(err){
+      btn.disabled=false; btn.textContent="確認登記收款";
+      toast(err.message,true);
+    });
+  };
+}
+function findClearInst(borrower,period){
+  if(state.detail && state.detail.borrower===borrower){
+    var detailInst=(state.detail.installments||[]).filter(function(i){return i.period===period;})[0];
+    if(detailInst) return {c:state.detail,x:detailInst};
+  }
+  return findInst(borrower,period);
+}
+function openClearSheet(borrower,period){
+  var found=findClearInst(borrower,period);
+  if(!found || !found.x.paidDate) return;
+  var c=found.c, x=found.x;
+  sheet.innerHTML=
+    '<h2>更正為未收款</h2>'+
+    '<div class="sub">'+esc(c.borrower)+' · 第 '+x.period+' 期 · 原收款日 '+fmtDate(x.paidDate)+
+      ' · 應收 '+money(x.amountDue)+'</div>'+
+    '<p>確定要把這一期更正為未收款嗎？確認後會清除實際收款日與多還本金，備註會保留。</p>'+
+    '<div class="actions"><button class="cancel" id="cancelClearBtn">取消</button>'+
+    '<button class="danger" id="confirmClearBtn">確認更正</button></div>';
+  backdrop.classList.add("open");
+  document.getElementById("cancelClearBtn").onclick=closeSheet;
+  document.getElementById("confirmClearBtn").onclick=function(){
+    var btn=this;
+    if(state.demo){
+      closeSheet(); toast("示範模式：正式版會更正為未收款"); return;
+    }
+    var wasDetail=!!state.detail && state.detail.borrower===borrower;
+    btn.disabled=true; btn.textContent="更正中…";
+    api({
+      action:"clear", borrower:borrower, period:period,
+      collector:state.selectedCollector||state.data.collector
+    }).then(function(result){
+      state.data=result.updated;
+      closeSheet();
+      if(wasDetail) openDetail(borrower); else renderList();
+      toast("已更正為未收款："+borrower+" 第 "+period+" 期");
+    }).catch(function(err){
+      btn.disabled=false; btn.textContent="確認更正";
+      toast(err.message,true);
+    });
+  };
+}
+function closeSheet(){backdrop.classList.remove("open"); sheet.innerHTML="";}
+backdrop.addEventListener("click",function(e){if(e.target===backdrop)closeSheet();});
+
+document.getElementById("settingsBtn").onclick=function(){
+  sheet.innerHTML=
+    '<h2>設定</h2>'+
+    '<label class="field"><span>Apps Script 部署網址</span>'+
+    '<input type="url" id="apiInput2" value="'+esc(state.apiUrl)+'" placeholder="https://script.google.com/macros/s/…/exec"></label>'+
+    '<div class="actions"><button class="cancel" id="cancelBtn2">取消</button>'+
+    '<button class="primary" id="saveApi2">儲存</button></div>'+
+    '<div style="text-align:center;margin-top:8px"><button class="ghost" id="clearAll">清除這支手機的設定與代碼</button></div>';
+  backdrop.classList.add("open");
+  document.getElementById("cancelBtn2").onclick=closeSheet;
+  document.getElementById("saveApi2").onclick=function(){
+    var v=document.getElementById("apiInput2").value.trim();
+    state.apiUrl=v;
+    if(v) localStorage.setItem("lendingApiUrl",v); else localStorage.removeItem("lendingApiUrl");
+    closeSheet(); toast("已儲存");
+    if(state.code) load(); else if(v) renderLogin(); else renderSetup();
+  };
+  document.getElementById("clearAll").onclick=function(){
+    localStorage.removeItem("lendingApiUrl"); localStorage.removeItem("lendingCode");
+    sessionStorage.removeItem("lendingCode");
+    state.apiUrl=API_URL; state.code=""; state.data=null;
+    closeSheet(); renderSetup();
+  };
+};
+
+
+/* ---------- 全部投資 / 股東分紅 / 設定分布 / 明細 ---------- */
+
+function pctText(v){return (Math.round((Number(v)||0)*1000)/10)+"%";}
+
+function renderAll(){
+  var d=state.data, o=d.overview||{};
+  document.getElementById("subtitle").textContent="全部投資總覽 · "+fmtDate(d.today);
+  var html=tabsHtml();
+  if(state.demo) html+='<span class="demo-tag">示範資料（不是真的案件）</span>';
+  html+='<div class="summary">'+
+    '<div class="stat"><div class="label">進行中案件</div><div class="value">'+(o.activeCount||0)+' 件</div></div>'+
+    '<div class="stat"><div class="label">放款本金</div><div class="value">'+money(o.loanTotal)+'</div></div>'+
+    '<div class="stat"><div class="label">本金餘額</div><div class="value">'+money(o.balanceTotal)+'</div></div>'+
+    '<div class="stat"><div class="label">每月應收</div><div class="value">'+money(o.monthlyTotal)+'</div></div>'+
+    '<div class="stat"><div class="label">每月利息</div><div class="value">'+money(o.interestTotal)+'</div></div>'+
+    '<div class="stat alert"><div class="label">逾期未收</div><div class="value">'+money(o.overdueAmount)+'</div></div>'+
+    '</div>'+
+    '<div class="meta" style="margin:0 2px 6px">逾期未填 '+(o.overdueCases||0)+' 件 · 已分紅 '+(o.distributedDividendCount||0)+' 件共 '+(o.distributedDividendPeriodCount||0)+' 期 · 已收利息合計 '+money(o.receivedInterest)+
+    '（逾期以還款日是否已登記判斷，可能是漏登記）</div>';
+  if(canAddClient()){
+    html+='<button class="primary add-client-btn" data-add-client="1">＋ 新增客戶</button>';
+  }
+  html+='<div class="section-title">進行中案件（全部）</div>';
+  html+=(d.allCases||[]).map(allCaseCard).join("");
+  if((d.settled||[]).length){
+    html+='<div class="section-title">已結清案件</div>'+d.settled.map(allCaseCard).join("");
+  }
+  app.innerHTML=html;
+  bindDividendButtons();
+  bindAddClientButtons();
+  bindTabs();
+}
+
+function allCaseCard(c){
+  var badge=c.status==="已結清"
+    ? '<span class="badge ok">已結清</span>'
+    : (c.overdueCount>0
+      ? '<span class="badge overdue">逾期 '+c.overdueCount+' 期</span>'
+      : '<span class="badge ok">正常</span>');
+  return '<section class="card">'+
+    '<div class="card-top"><div><div class="borrower">'+esc(c.borrower)+'</div>'+
+    '<div class="meta">設定人 '+esc(caseSetters(c).join("、"))+' · 收款人 '+esc(caseCollector(c))+' · '+dividendSummaryText(c)+' · '+esc(c.mode)+
+    (c.canCollect?' · 你負責收款':'')+'</div></div>'+badge+'</div>'+
+    '<div class="grid">'+
+      '<div><div class="label">貸款金額</div><div class="value">'+money(c.loanAmount)+'</div></div>'+
+      '<div><div class="label">本金餘額</div><div class="value">'+money(c.balance)+'</div></div>'+
+      '<div><div class="label">年利率</div><div class="value">'+pctText(c.annualRate)+'</div></div>'+
+      '<div><div class="label">每月應收</div><div class="value">'+money(c.monthlyAmount)+'</div></div>'+
+      '<div><div class="label">已繳期數</div><div class="value">'+c.paidCount+' / '+c.totalPeriods+' 期</div></div>'+
+      '<div><div class="label">下次應繳</div><div class="value">'+fmtDate(c.nextDueDate)+'</div></div>'+
+      '<div><div class="label">逾期金額</div><div class="value">'+money(c.overdueAmount)+'</div></div>'+
+      '<div><div class="label">已收利息</div><div class="value">'+money(c.receivedInterest)+'</div></div>'+
+    '</div>'+
+    '<button class="detail-btn" data-detail="'+esc(c.borrower)+'">查看全部明細</button>'+
+    '</section>';
+}
+
+function renderHolders(){
+  var d=state.data, sh=d.shareholders||{holders:[],investmentByCase:[],dividendByCase:[]};
+  document.getElementById("subtitle").textContent="股東出資與每月利息分紅（依出資比例）";
+  var html=tabsHtml();
+  if(state.demo) html+='<span class="demo-tag">示範資料</span>';
+  html+=sh.holders.map(function(h){
+    return '<section class="card"><div class="borrower">'+esc(h.name)+'</div>'+
+      '<div class="grid">'+
+      '<div><div class="label">出資合計</div><div class="value">'+money(h.investment)+'</div></div>'+
+      '<div><div class="label">每月利息分紅</div><div class="value">'+money(h.monthlyDividend)+'</div></div>'+
+      '<div><div class="label">出資占比</div><div class="value">'+pctText(h.ratio)+'</div></div>'+
+      '<div><div class="label">年化（分紅×12／出資）</div><div class="value">'+pctText(h.annualized)+'</div></div>'+
+      '</div></section>';
+  }).join("");
+  html+='<div class="section-title">各案件出資</div>'+matrixTable(sh.holders,sh.investmentByCase,moneyWan);
+  html+='<div class="section-title">各案件每月分紅</div>'+matrixTable(sh.holders,sh.dividendByCase);
+  html+='<div class="meta">分紅以當期月利息按出資占比分配；逾期案件為應收金額，不代表已收到。</div>';
+  app.innerHTML=html;
+  bindTabs();
+}
+
+function matrixTable(holders,rows,formatter){
+  if(!rows.length) return '<div class="empty">沒有資料。</div>';
+  var fmt=formatter||money;
+  var head='<tr><th>借款人</th>'+holders.map(function(h){return '<th>'+esc(h.name)+'</th>';}).join("")+'<th>合計</th></tr>';
+  var body=rows.map(function(r){
+    return '<tr><td>'+esc(r.borrower)+'</td>'+r.amounts.map(function(v){
+      return '<td>'+(v?fmt(v):"—")+'</td>';}).join("")+'<td>'+fmt(r.total)+'</td></tr>';
+  }).join("");
+  var totals=holders.map(function(_,i){
+    return rows.reduce(function(s,r){return s+(r.amounts[i]||0);},0);});
+  var grand=rows.reduce(function(s,r){return s+r.total;},0);
+  body+='<tr class="total"><td>合計</td>'+totals.map(function(v){return '<td>'+fmt(v)+'</td>';}).join("")+
+    '<td>'+fmt(grand)+'</td></tr>';
+  return '<div class="table-wrap"><table>'+head+body+'</table></div>';
+}
+
+function renderSetters(){
+  var d=state.data, sd=d.setterDistribution||{borrowers:[],rows:[]};
+  document.getElementById("subtitle").textContent="設定分布（各設定人負責金額）";
+  var html=tabsHtml();
+  if(state.demo) html+='<span class="demo-tag">示範資料</span>';
+  html+=sd.rows.map(function(r){
+    var cases=sd.borrowers.map(function(b,i){return {b:b,v:r.amounts[i]};})
+      .filter(function(x){return x.v;});
+    return '<section class="card"><div class="card-top"><div class="borrower">'+esc(r.setter)+'</div>'+
+      '<span class="badge ok">負責 '+moneyWan(r.total)+'</span></div>'+
+      '<div class="inst">'+cases.map(function(x){
+        return '<div class="inst-row"><div class="inst-main">'+esc(x.b)+'</div><div>'+moneyWan(x.v)+'</div></div>';
+      }).join("")+'</div></section>';
+  }).join("");
+  app.innerHTML=html;
+  bindTabs();
+}
+
+function openDetail(borrower){
+  if(state.demo){
+    var pool=(state.data.allCases||[]).concat(state.data.settled||[]);
+    state.detail=pool.filter(function(c){return c.borrower===borrower;})[0]||null;
+    renderList(); window.scrollTo(0,0); return;
+  }
+  app.innerHTML='<div class="spinner"></div>';
+  api({action:"detail",borrower:borrower}).then(function(data){
+    state.detail=data; renderList(); window.scrollTo(0,0);
+  }).catch(function(err){
+    toast(err.message,true); renderList();
+  });
+}
+
+function renderDetail(){
+  var c=state.detail;
+  document.getElementById("subtitle").textContent=c.borrower+" · 案件明細";
+  var html='<button class="back-btn" id="backBtn">← 返回</button>';
+  html+='<section class="card"><div class="borrower">'+esc(c.borrower)+'</div>'+
+    '<div class="meta">設定人 '+esc(caseSetters(c).join("、"))+' · 收款人 '+esc(caseCollector(c))+' · '+dividendSummaryText(c)+'</div>'+
+    '<div class="grid">'+
+    '<div><div class="label">貸款金額</div><div class="value">'+money(c.loanAmount)+'</div></div>'+
+    '<div><div class="label">本金餘額</div><div class="value">'+money(c.balance)+'</div></div>'+
+    '<div><div class="label">還款模式</div><div class="value">'+esc(c.mode)+'</div></div>'+
+    '<div><div class="label">年利率</div><div class="value">'+pctText(c.annualRate)+'</div></div>'+
+    '<div><div class="label">股數</div><div class="value">'+(c.shares||"—")+'</div></div>'+
+    '<div><div class="label">綁約</div><div class="value">'+esc(c.lockTerm||"未填")+'</div></div>'+
+    '<div><div class="label">還款起始日</div><div class="value">'+fmtDate(c.startDate)+'</div></div>'+
+    '<div><div class="label">每月應收</div><div class="value">'+money(c.monthlyAmount)+'</div></div>'+
+    '<div><div class="label">已繳期數</div><div class="value">'+c.paidCount+' / '+c.totalPeriods+' 期</div></div>'+
+    '<div><div class="label">已收利息</div><div class="value">'+money(c.receivedInterest)+'</div></div>'+
+    '<div><div class="label">逾期未收</div><div class="value">'+money(c.overdueAmount)+'</div></div>'+
+    '<div><div class="label">上次收款</div><div class="value">'+fmtDate(c.lastPaidDate)+'</div></div>'+
+    '</div></section>';
+  if((c.shareholders||[]).length){
+    html+='<div class="section-title">股東出資與每月分紅</div><div class="table-wrap"><table>'+
+      '<tr><th>股東</th><th>出資</th><th>占比</th><th>每月分紅</th></tr>'+
+      c.shareholders.map(function(h){
+        return '<tr><td>'+esc(h.name)+'</td><td>'+money(h.investment)+'</td><td>'+
+          pctText(h.ratio)+'</td><td>'+money(h.monthlyDividend)+'</td></tr>';
+      }).join("")+'</table></div>';
+  }
+  html+='<div class="section-title">每期紀錄（共 '+c.installments.length+' 期）</div>'+
+    '<div class="table-wrap"><table><tr><th>期數</th><th>應繳日</th><th>還本金</th><th>還利息</th>'+
+    '<th>月付總額</th><th>實際收款日</th><th>多還本金</th><th>本金餘額</th><th>分紅進度</th></tr>'+
+    c.installments.map(function(x){
+      var paid=x.paidDate
+        ? '<td class="done">'+fmtDate(x.paidDate)+(canCorrect(c)?correctButton(c,x):'')+'</td>'
+        : (x.status==="overdue"||x.status==="dueToday"
+          ? '<td class="late">未收</td>' : '<td>—</td>');
+      return '<tr><td>'+x.period+'</td><td>'+fmtDate(x.dueDate)+'</td><td>'+money(x.principal)+
+        '</td><td>'+money(x.interest)+'</td><td>'+money(x.amountDue)+'</td>'+paid+
+        '<td>'+(x.extraPrincipal?money(x.extraPrincipal):"—")+'</td><td>'+money(x.balanceAfter)+
+        '</td><td style="white-space:normal;min-width:110px">'+
+        (dividendStatusText(x)?esc(dividendStatusText(x)):"未分紅")+dividendButton(c,x)+'</td></tr>';
+    }).join("")+'</table></div>';
+  app.innerHTML=html;
+  document.getElementById("backBtn").onclick=function(){state.detail=null; renderList();};
+  bindDividendButtons();
+  bindClearButtons();
+}
+
+/* ---------- 新增客戶（只在新版後端回應時顯示） ---------- */
+
+function canAddClient(){
+  return !state.demo && !!state.data && !!state.data.backendVersion &&
+    (state.data.backendFeatures||[]).indexOf("addClient")!==-1;
+}
+function bindAddClientButtons(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-add-client]"),function(b){
+    b.onclick=function(){ openAddClientSheet(); };
+  });
+}
+function shareholderNames(){
+  var holders=(state.data.shareholders&&state.data.shareholders.holders)||[];
+  var names=holders.map(function(h){return h.name;}).filter(Boolean);
+  return names.length?names:(state.data.collectors||[]);
+}
+function openAddClientSheet(prefill){
+  if(!canAddClient()) return;
+  var d=state.data;
+  var actor=state.selectedCollector||d.collector;
+  if(d.isShared && (d.collectors||[]).indexOf(actor)===-1){
+    toast("請先點選你的名字，再新增客戶",true);
+    state.tab="collect"; renderList();
+    return;
+  }
+  var v=prefill||{};
+  var names=shareholderNames();
+  var setters=v.setters||[];
+  var investments=v.investments||{};
+  sheet.innerHTML=
+    '<h2>新增客戶</h2>'+
+    '<div class="sub">操作者 '+esc(actor)+' · 送出後會自動建借款人分頁並加入客戶列表、股東分紅與設定分布</div>'+
+    '<label class="field"><span>借款人姓名（不能與既有案件重複）</span>'+
+    '<input type="text" id="acBorrower" value="'+esc(v.borrower||"")+'" placeholder="例：王小明"></label>'+
+    '<label class="field"><span>貸款金額（元）</span>'+
+    '<input type="number" id="acLoan" inputmode="numeric" min="1" value="'+esc(v.loanAmount||"")+'" placeholder="例：500000"></label>'+
+    '<label class="field"><span>還款模式</span>'+
+    '<select id="acMode">'+
+      '<option value="只繳息"'+(v.mode==="本息攤還"?"":" selected")+'>只繳息</option>'+
+      '<option value="本息攤還"'+(v.mode==="本息攤還"?" selected":"")+'>本息攤還</option>'+
+    '</select></label>'+
+    '<label class="field"><span>年利率 %（例：16 代表 16%）</span>'+
+    '<input type="number" id="acRate" inputmode="decimal" step="0.01" min="0" value="'+esc(v.annualRatePercent||"")+'" placeholder="例：16"></label>'+
+    '<label class="field"><span>期數（月）</span>'+
+    '<input type="number" id="acPeriods" inputmode="numeric" min="1" max="199" value="'+esc(v.periods||84)+'"></label>'+
+    '<label class="field"><span>還款起始日（第一期應繳日）</span>'+
+    '<input type="date" id="acStart" value="'+esc(v.startDate||todayStr())+'"></label>'+
+    '<label class="field"><span>設定人（可複選，至少一位；第一個點選者＝收款人）</span></label>'+
+    '<div class="check-grid">'+(d.collectors||[]).map(function(name){
+      return '<label class="check"><input type="checkbox" data-ac-setter="'+esc(name)+'"'+
+        (setters.indexOf(name)!==-1?" checked":"")+'><span>'+esc(name)+'</span></label>';
+    }).join("")+'</div><div class="diff-line" id="acCollectorPreview"></div>'+
+    '<label class="field"><span>每位股東出資金額（可填 0，合計必須等於貸款金額）</span></label>'+
+    names.map(function(name){
+      return '<div class="invest-row"><label for="acInv-'+esc(name)+'">'+esc(name)+'</label>'+
+        '<input type="number" id="acInv-'+esc(name)+'" data-ac-invest="'+esc(name)+
+        '" inputmode="numeric" min="0" value="'+esc(investments[name]==null?"":investments[name])+'" placeholder="0"></div>';
+    }).join("")+
+    '<div class="form-tools">'+
+      '<button class="chip" id="acAvgAll" type="button">五人平均分配</button>'+
+      '<button class="chip" id="acAvgFilled" type="button">只分給已填金額的人</button>'+
+      '<button class="chip" id="acClearInv" type="button">清除出資</button>'+
+    '</div>'+
+    '<div class="diff-line" id="acDiff"></div>'+
+    '<label class="field"><span>股數（選填，留空以出資人數計算）</span>'+
+    '<input type="number" id="acShares" inputmode="numeric" min="1" max="20" value="'+esc(v.shares||"")+'" placeholder="自動"></label>'+
+    '<label class="field"><span>綁約條件（選填）</span>'+
+    '<input type="text" id="acLock" list="acLockList" value="'+esc(v.lockTerm||"")+'" placeholder="例：1年/20%">'+
+    '<datalist id="acLockList"><option value="1年/20%"></option><option value="0.5年/20%"></option>'+
+    '<option value="1年/12%"></option></datalist></label>'+
+    '<div class="actions"><button class="cancel" id="acCancel">取消</button>'+
+    '<button class="primary" id="acNext">下一步：確認內容</button></div>';
+  backdrop.classList.add("open");
+  sheet.scrollTop=0;
+
+  function loanValue(){ return Number(document.getElementById("acLoan").value)||0; }
+  function investInputs(){
+    return Array.prototype.slice.call(document.querySelectorAll("[data-ac-invest]"));
+  }
+  function updateDiff(){
+    var total=investInputs().reduce(function(s,input){return s+(Number(input.value)||0);},0);
+    var loan=loanValue();
+    var diff=loan-total;
+    var el=document.getElementById("acDiff");
+    if(!loan && !total){
+      el.textContent="出資合計 $0";
+      el.className="diff-line";
+    }else if(diff===0){
+      el.textContent="出資合計 "+money(total)+"，與貸款金額一致 ✓";
+      el.className="diff-line ok";
+    }else{
+      el.textContent="出資合計 "+money(total)+"，與貸款金額差 "+money(Math.abs(diff))+
+        (diff>0?"（還少）":"（多了）");
+      el.className="diff-line bad";
+    }
+    return {total:total,loan:loan,diff:diff};
+  }
+  function splitInto(inputs){
+    var loan=loanValue();
+    if(!loan){ toast("先填貸款金額，再平均分配",true); return; }
+    if(!inputs.length){ toast("先在要出資的人欄位填任意金額，再按這個分配",true); return; }
+    var base=Math.floor(loan/inputs.length);
+    var remainder=loan-base*inputs.length;
+    inputs.forEach(function(input,i){ input.value=base+(i<remainder?1:0); });
+    updateDiff();
+  }
+  window.__acSetterOrder=setters.slice();
+  function updateCollectorPreview(){
+    var el=document.getElementById("acCollectorPreview");
+    el.textContent=window.__acSetterOrder.length
+      ? "設定順序："+window.__acSetterOrder.join("、")+" · 收款人："+window.__acSetterOrder[0]
+      : "尚未選設定人";
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-ac-setter]"),function(input){
+    input.addEventListener("change",function(){
+      var name=input.getAttribute("data-ac-setter");
+      window.__acSetterOrder=window.__acSetterOrder.filter(function(n){return n!==name;});
+      if(input.checked) window.__acSetterOrder.push(name);
+      updateCollectorPreview();
+    });
+  });
+  updateCollectorPreview();
+  document.getElementById("acLoan").addEventListener("input",updateDiff);
+  investInputs().forEach(function(input){ input.addEventListener("input",updateDiff); });
+  document.getElementById("acAvgAll").onclick=function(){ splitInto(investInputs()); };
+  document.getElementById("acAvgFilled").onclick=function(){
+    splitInto(investInputs().filter(function(input){return Number(input.value)>0;}));
+  };
+  document.getElementById("acClearInv").onclick=function(){
+    investInputs().forEach(function(input){input.value="";});
+    updateDiff();
+  };
+  document.getElementById("acCancel").onclick=closeSheet;
+  document.getElementById("acNext").onclick=function(){
+    var payload=readAddClientForm(actor);
+    if(!payload) return;
+    openAddClientConfirm(payload);
+  };
+  updateDiff();
+}
+function readAddClientForm(actor){
+  var borrower=document.getElementById("acBorrower").value.trim();
+  var loanAmount=Number(document.getElementById("acLoan").value);
+  var mode=document.getElementById("acMode").value;
+  var annualRatePercent=Number(document.getElementById("acRate").value);
+  var periods=Number(document.getElementById("acPeriods").value);
+  var startDate=document.getElementById("acStart").value;
+  var checked=Array.prototype.slice.call(document.querySelectorAll("[data-ac-setter]:checked"))
+    .map(function(input){return input.getAttribute("data-ac-setter");});
+  var setters=(window.__acSetterOrder||[]).filter(function(n){return checked.indexOf(n)!==-1;});
+  checked.forEach(function(n){ if(setters.indexOf(n)===-1) setters.push(n); });
+  var investments={};
+  var total=0;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-ac-invest]"),function(input){
+    var amount=input.value===""?0:Number(input.value);
+    investments[input.getAttribute("data-ac-invest")]=amount;
+    total+=amount;
+  });
+  var shares=document.getElementById("acShares").value;
+  var lockTerm=document.getElementById("acLock").value.trim();
+  function fail(msg){ toast(msg,true); return null; }
+  if(!borrower) return fail("借款人姓名要填");
+  if(!loanAmount || loanAmount<=0) return fail("貸款金額要填大於 0 的數字");
+  if(!annualRatePercent || annualRatePercent<=0 || annualRatePercent>100) return fail("年利率請填 0 到 100 之間的百分比");
+  if(!periods || Math.round(periods)!==periods || periods<1 || periods>199) return fail("期數請填 1 到 199 的整數");
+  if(!startDate) return fail("還款起始日要填");
+  if(!setters.length) return fail("設定人至少要選一位");
+  if(total!==loanAmount) return fail("出資合計與貸款金額差 "+money(Math.abs(loanAmount-total))+"，請調整到一致");
+  return {
+    action:"addClient", collector:actor, borrower:borrower, loanAmount:loanAmount,
+    mode:mode, annualRatePercent:annualRatePercent, periods:periods,
+    startDate:startDate, setters:setters, investments:investments,
+    shares:shares, lockTerm:lockTerm
+  };
+}
+function openAddClientConfirm(payload){
+  var investorLines=Object.keys(payload.investments)
+    .filter(function(name){return payload.investments[name]>0;})
+    .map(function(name){
+      return '<div class="inst-row"><div>'+esc(name)+' 出資</div><div>'+money(payload.investments[name])+'</div></div>';
+    }).join("");
+  sheet.innerHTML=
+    '<h2>確認新增客戶</h2>'+
+    '<div class="sub">請確認內容無誤。送出後會建分頁並加入彙總，操作者 '+esc(payload.collector)+'</div>'+
+    '<div class="confirm-list">'+
+      '<div class="inst-row"><div>借款人</div><div>'+esc(payload.borrower)+'</div></div>'+
+      '<div class="inst-row"><div>貸款金額</div><div>'+money(payload.loanAmount)+'</div></div>'+
+      '<div class="inst-row"><div>還款模式</div><div>'+esc(payload.mode)+'</div></div>'+
+      '<div class="inst-row"><div>年利率</div><div>'+esc(payload.annualRatePercent)+'%</div></div>'+
+      '<div class="inst-row"><div>期數</div><div>'+payload.periods+' 期</div></div>'+
+      '<div class="inst-row"><div>還款起始日</div><div>'+fmtDate(payload.startDate)+'</div></div>'+
+      '<div class="inst-row"><div>設定人（依序）</div><div>'+esc(payload.setters.join("、"))+'</div></div>'+
+      '<div class="inst-row"><div>收款人（第一個設定人）</div><div>'+esc(payload.setters[0])+'</div></div>'+
+      investorLines+
+      '<div class="inst-row"><div>股數</div><div>'+(payload.shares?esc(payload.shares):"自動（出資人數）")+'</div></div>'+
+      '<div class="inst-row"><div>綁約條件</div><div>'+esc(payload.lockTerm||"未填")+'</div></div>'+
+    '</div>'+
+    '<div class="actions"><button class="cancel" id="acBack">返回修改</button>'+
+    '<button class="primary" id="acSubmit">確認新增</button></div>';
+  backdrop.classList.add("open");
+  sheet.scrollTop=0;
+  document.getElementById("acBack").onclick=function(){ openAddClientSheet(payload); };
+  document.getElementById("acSubmit").onclick=function(){
+    var btn=this;
+    btn.disabled=true; btn.textContent="新增中…";
+    api(payload).then(function(result){
+      state.data=result.updated;
+      state.detail=null;
+      state.tab="all";
+      closeSheet(); renderList(); window.scrollTo(0,0);
+      toast("已新增客戶："+payload.borrower);
+    }).catch(function(err){
+      btn.disabled=false; btn.textContent="確認新增";
+      toast(err.message,true);
+    });
+  };
+}
+
+
+/* ---------- 示範資料（未連線時預覽版面用） ---------- */
+function demoData(){
+  function inst(period,due,amount,paid,status,dividendDate,dividendText){
+    return {period:period,dueDate:due,principal:0,interest:amount,amountDue:amount,
+      paidDate:paid,extraPrincipal:null,balanceAfter:500000,note:"",status:status,
+      dividendDate:dividendDate||null,dividendText:dividendText||""};
+  }
+  var result={
+    collector:"股東", isAdmin:false, isShared:true, collectors:["示範收款人","另一位收款人"], today:todayStr(),
+    summary:{caseCount:2,overdueCount:1,overdueAmount:9000,monthlyAmount:29000},
+    overview:{activeCount:2,loanTotal:2000000,balanceTotal:2000000,monthlyTotal:29000,
+      interestTotal:29000,overdueCases:1,overdueAmount:9000,receivedInterest:280000,distributedDividendCount:1,distributedDividendPeriodCount:14},
+    settled:[],
+    shareholders:{holders:[
+      {name:"股東甲",investment:1000000,monthlyDividend:14500,ratio:.5,annualized:.174},
+      {name:"股東乙",investment:1000000,monthlyDividend:14500,ratio:.5,annualized:.174}],
+      investmentByCase:[{borrower:"借款人 A",amounts:[250000,250000],total:500000},
+        {borrower:"借款人 B",amounts:[750000,750000],total:1500000}],
+      dividendByCase:[{borrower:"借款人 A",amounts:[4500,4500],total:9000},
+        {borrower:"借款人 B",amounts:[10000,10000],total:20000}]},
+    setterDistribution:{borrowers:["借款人 A","借款人 B"],rows:[
+      {setter:"示範收款人",amounts:[500000,750000],total:1250000},
+      {setter:"另一位收款人",amounts:[null,750000],total:750000}]},
+    cases:[
+      {borrower:"借款人 A",setters:["示範收款人"],collector:"示範收款人",collectors:["示範收款人"],dividendPaidCount:0,dividendTotalPeriods:0,lastDividendDate:null,distributedDividendDate:null,loanAmount:500000,mode:"只繳息",
+       shares:4,lockTerm:"1年/20%",annualRate:.216,startDate:"2026-12-01",canCollect:true,
+       currentInterest:9000,receivedInterest:0,receivedTotal:0,status:"逾期未填／待確認",
+       shareholders:[{name:"股東甲",investment:250000,ratio:.5,monthlyDividend:4500},
+         {name:"股東乙",investment:250000,ratio:.5,monthlyDividend:4500}],
+       monthlyAmount:9000,balance:500000,paidCount:0,totalPeriods:84,
+       overdueCount:1,overdueAmount:9000,nextDueDate:"2026-12-01",lastPaidDate:null,
+       installments:[inst(1,"2026-12-01",9000,null,"overdue"),inst(2,"2027-01-01",9000,null,"upcoming")]},
+      {borrower:"借款人 B",setters:["另一位收款人","示範收款人"],collector:"另一位收款人",collectors:["另一位收款人"],dividendPaidCount:14,dividendTotalPeriods:14,lastDividendDate:"2026-12-20",distributedDividendDate:"2026-12-20",loanAmount:1500000,mode:"只繳息",
+       shares:4,lockTerm:"0.5年/20%",annualRate:.16,startDate:"2025-11-05",canCollect:true,
+       currentInterest:20000,receivedInterest:280000,receivedTotal:280000,status:"正常",
+       shareholders:[{name:"股東甲",investment:750000,ratio:.5,monthlyDividend:10000},
+         {name:"股東乙",investment:750000,ratio:.5,monthlyDividend:10000}],
+       monthlyAmount:20000,balance:1500000,paidCount:14,totalPeriods:84,
+       overdueCount:0,overdueAmount:0,nextDueDate:"2027-01-05",lastPaidDate:"2026-12-13",
+       installments:[inst(14,"2026-12-05",20000,"2026-12-13","paid","2026-12-20"),inst(15,"2027-01-05",20000,null,"upcoming")]}
+    ]
+  };
+  result.allCases=result.cases;
+  return result;
+}
+
+/* ---------- 啟動 ---------- */
+if(!state.apiUrl) renderSetup();
+else if(state.code) load();
+else renderLogin();
+</script>
+</body>
+</html>
