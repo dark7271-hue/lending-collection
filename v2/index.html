@@ -66,6 +66,9 @@
     border-radius:12px; font-weight:700; cursor:pointer}
   td .dividend-btn{border:1px solid var(--green); background:var(--green-soft); color:var(--green);
     border-radius:10px; font-weight:700; cursor:pointer; padding:6px 10px; font-size:13px; margin-left:8px}
+  .inst-actions .dividend-btn.pending, td .dividend-btn.pending{border-color:var(--amber);
+    background:var(--amber-soft); color:var(--amber)}
+  .inst-sub .pending{color:var(--amber); font-weight:600}
   .dividend-row{margin-top:10px}
   .correct-btn{flex:none; border:1px solid var(--red); background:#fff; color:var(--red);
     border-radius:12px; padding:9px 12px; font-size:15px; font-weight:700; cursor:pointer;
@@ -343,7 +346,12 @@ function renderNamePicker(){
   var names=d.collectors||[];
   var html=tabsHtml();
   if(state.demo) html+='<span class="demo-tag">示範資料（不是真的案件）</span>';
-  html+='<div class="name-grid">'+names.map(function(name){
+  var allCases=(d.allCases||d.cases||[]);
+  var allOverdue=allCases.reduce(function(s,c){return s+c.overdueAmount;},0);
+  html+='<div class="name-grid">'+
+    '<button class="name-btn" data-name="__ALL__">全部'+
+    '<div class="meta">全部 '+allCases.length+' 件'+(allOverdue?' · 逾期未收 '+money(allOverdue):' · 無逾期')+'</div></button>'+
+    names.map(function(name){
     var mine=collectorCases(name);
     var overdue=mine.reduce(function(s,c){return s+c.overdueAmount;},0);
     return '<button class="name-btn" data-name="'+esc(name)+'">'+esc(name)+
@@ -363,10 +371,12 @@ function renderCollect(){
   var d=state.data;
   var pickable=d.isShared||d.isAdmin;
   if(!pickable) state.selectedCollector=d.collector;
-  if(pickable && (!state.selectedCollector || (d.collectors||[]).indexOf(state.selectedCollector)===-1)){
+  if(pickable && (!state.selectedCollector ||
+      (state.selectedCollector!=="__ALL__" && (d.collectors||[]).indexOf(state.selectedCollector)===-1))){
     return renderNamePicker();
   }
-  var mine=collectorCases(state.selectedCollector).slice().sort(function(a,b){
+  var showAll=state.selectedCollector==="__ALL__";
+  var mine=(showAll?(d.allCases||d.cases||[]):collectorCases(state.selectedCollector)).slice().sort(function(a,b){
     if(b.overdueAmount!==a.overdueAmount) return b.overdueAmount-a.overdueAmount;
     return String(a.nextDueDate||"9999").localeCompare(String(b.nextDueDate||"9999"));
   });
@@ -377,7 +387,7 @@ function renderCollect(){
     monthlyAmount:mine.reduce(function(s,c){return s+c.monthlyAmount;},0)
   };
   document.getElementById("subtitle").textContent=
-    state.selectedCollector+" 負責收款的案件 · "+fmtDate(d.today);
+    (showAll?"全部案件":state.selectedCollector+" 負責收款的案件")+" · "+fmtDate(d.today);
   var cases=mine.filter(function(c){
     if(state.filter==="overdue") return c.overdueCount>0;
     if(state.filter==="ok") return c.overdueCount===0;
@@ -386,7 +396,7 @@ function renderCollect(){
   var html=tabsHtml();
   if(state.demo) html+='<span class="demo-tag">示範資料（不是真的案件）</span>';
   html+='<div class="summary">'+
-    '<div class="stat"><div class="label">負責案件</div><div class="value">'+d.summary.caseCount+' 件</div></div>'+
+    '<div class="stat"><div class="label">'+(showAll?"全部案件":"負責案件")+'</div><div class="value">'+d.summary.caseCount+' 件</div></div>'+
     '<div class="stat alert"><div class="label">逾期未收</div><div class="value">'+money(d.summary.overdueAmount)+'</div></div>'+
     '<div class="stat"><div class="label">每月應收</div><div class="value">'+money(d.summary.monthlyAmount)+'</div></div>'+
     '</div>';
@@ -469,7 +479,8 @@ function instRow(c,x){
     action=payButton(c,x);
   }
   var div=dividendStatusText(x);
-  if(div) sub+=' · <span class="done">'+esc(div)+'</span>';
+  sub+=div ? ' · <span class="done">'+esc(div)+'</span>'
+           : ' · <span class="pending">未分紅</span>';
   var actions=action+dividendButton(c,x);
   return '<div class="inst-row"><div>'+
     '<div class="inst-main">第 '+x.period+' 期 · '+money(x.amountDue)+'</div>'+
@@ -483,6 +494,8 @@ function dividendStatusText(x){
   return "";
 }
 function payButton(c,x){
+  var actor=state.selectedCollector||state.data.collector;
+  if(!state.data.isAdmin && caseCollector(c)!==actor) return "";
   return '<button class="primary pay-btn" data-borrower="'+esc(c.borrower)+'" data-pay="'+x.period+'">已收款</button>';
 }
 function canCorrect(c){
@@ -504,10 +517,17 @@ function canMarkDividend(c){
   return caseCollector(c)===actor;
 }
 function dividendButton(c,x){
-  if(!canMarkDividend(c) || !x) return "";
-  var label=(x.dividendDate||x.dividendText) ? "更正分紅日" : "已分紅";
-  return '<button class="dividend-btn" data-borrower="'+esc(c.borrower)+
-    '" data-dividend="'+x.period+'">'+label+'</button>';
+  if(!x) return "";
+  var done=!!(x.dividendDate||x.dividendText);
+  if(!canMarkDividend(c)){
+    return '<span class="dividend-btn '+(done?"done":"pending")+'" style="border:1px solid '+
+      (done?"var(--green)":"var(--amber)")+';background:'+(done?"var(--green-soft)":"var(--amber-soft)")+
+      ';color:'+(done?"var(--green)":"var(--amber)")+';border-radius:12px;font-weight:700;text-align:center">'+
+      (done?"已分紅":"未分紅")+'</span>';
+  }
+  var label=done ? "已分紅" : "未分紅";
+  return '<button class="dividend-btn '+(done?"done":"pending")+'" data-borrower="'+esc(c.borrower)+
+    '" data-dividend="'+x.period+'" title="'+(done?"點選更正分紅日":"點選登記分紅日")+'">'+label+'</button>';
 }
 function bindDividendButtons(){
   Array.prototype.forEach.call(document.querySelectorAll("[data-dividend]"),function(b){
