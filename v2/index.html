@@ -70,6 +70,9 @@
     background:var(--amber-soft); color:var(--amber)}
   .inst-sub .pending{color:var(--amber); font-weight:600}
   .dividend-row{margin-top:10px}
+  .paid-badge{flex:none; border:1px solid var(--green); background:var(--green); color:#fff;
+    border-radius:12px; padding:9px 12px; font-size:15px; font-weight:700; white-space:nowrap;
+    text-align:center}
   .correct-btn{flex:none; border:1px solid var(--red); background:#fff; color:var(--red);
     border-radius:12px; padding:9px 12px; font-size:15px; font-weight:700; cursor:pointer;
     white-space:nowrap}
@@ -466,7 +469,8 @@ function instRow(c,x){
   var sub, action="";
   if(x.paidDate){
     sub='<span class="done">✓ 已收 '+fmtDate(x.paidDate)+'</span>'+(x.note?' · '+esc(x.note):'');
-    if(canCorrect(c)) action=correctButton(c,x);
+    action='<div style="display:flex;gap:6px"><span class="paid-badge">已收款</span>'+
+      (canCorrect(c)?correctButton(c,x):"")+'</div>';
   }else if(x.status==="overdue"){
     sub='<span class="late">逾期未收</span> · 應繳 '+fmtDate(x.dueDate);
     action=payButton(c,x);
@@ -495,7 +499,7 @@ function dividendStatusText(x){
 function payButton(c,x){
   var actor=state.selectedCollector||state.data.collector;
   if(!state.data.isAdmin && caseCollector(c)!==actor) return "";
-  return '<button class="primary pay-btn" data-borrower="'+esc(c.borrower)+'" data-pay="'+x.period+'">已收款</button>';
+  return '<button class="primary pay-btn" data-borrower="'+esc(c.borrower)+'" data-pay="'+x.period+'">確認收款</button>';
 }
 function canCorrect(c){
   if(!state.data || !c) return false;
