@@ -403,7 +403,6 @@ function renderCollect(){
   html+='<div class="filters">'+
     chip("all","全部") + chip("overdue","逾期未收") + chip("ok","正常") +
     ((d.isShared||d.isAdmin)?'<button class="chip" id="changeNameBtn">換名字</button>':'')+
-    (canAddClient()?'<button class="chip" data-add-client="1">＋ 新增客戶</button>':'')+
     '<button class="chip" id="refreshBtn">↻ 重新整理</button>'+
     '<button class="chip" id="logoutBtn">登出</button></div>';
   if(!cases.length){
@@ -483,7 +482,7 @@ function instRow(c,x){
            : ' · <span class="pending">未分紅</span>';
   var actions=action+dividendButton(c,x);
   return '<div class="inst-row"><div>'+
-    '<div class="inst-main">第 '+x.period+' 期 · '+money(x.amountDue)+'</div>'+
+    '<div class="inst-main">第 '+x.period+' 期 · 應繳 '+fmtDate(x.dueDate)+' · '+money(x.amountDue)+'</div>'+
     '<div class="inst-sub">'+sub+'</div></div>'+
     (actions?'<div class="inst-actions">'+actions+'</div>':'')+'</div>';
 }
