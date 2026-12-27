@@ -337,6 +337,12 @@ function renderList(){
   if(state.tab==="setters") return renderSetters();
   return renderCollect();
 }
+function actorFor(borrower){
+  var a=state.selectedCollector;
+  if(a && a!=="__ALL__") return a;
+  var c=findCase(borrower);
+  return c?caseCollector(c):(state.data?state.data.collector:"");
+}
 function caseCollector(c){return c.collector||(c.collectors&&c.collectors[0])||"";}
 function caseSetters(c){return c.setters&&c.setters.length?c.setters:(c.collectors||[]);}
 function collectorCases(name){
@@ -498,11 +504,12 @@ function dividendStatusText(x){
 }
 function payButton(c,x){
   var actor=state.selectedCollector||state.data.collector;
+  if(state.data.viewOnly) return "";
   if(!state.data.isAdmin && caseCollector(c)!==actor) return "";
   return '<button class="primary pay-btn" data-borrower="'+esc(c.borrower)+'" data-pay="'+x.period+'">確認收款</button>';
 }
 function canCorrect(c){
-  if(!state.data || !c) return false;
+  if(!state.data || !c || state.data.viewOnly) return false;
   if(state.data.isAdmin) return true;
   var actor=state.selectedCollector||state.data.collector;
   return !!c.canCollect && caseCollector(c)===actor;
@@ -513,7 +520,7 @@ function correctButton(c,x){
 
 /* ---------- 逐期登記已分紅（如同已收款：每期點選跳日期視窗） ---------- */
 function canMarkDividend(c){
-  if(!state.data || !c || c.status==="已結清") return false;
+  if(!state.data || !c || state.data.viewOnly || c.status==="已結清") return false;
   if(!state.demo && (state.data.backendFeatures||[]).indexOf("dividendPerPeriod")===-1) return false;
   if(state.data.isAdmin) return true;
   var actor=state.selectedCollector||state.data.collector;
@@ -570,7 +577,7 @@ function openDividendSheet(borrower,period){
     btn.disabled=true; btn.textContent="登記中…";
     api({
       action:"submitDividend", borrower:borrower, period:period,
-      collector:state.selectedCollector||state.data.collector,
+      collector:actorFor(borrower),
       dividendDate:date
     }).then(function(result){
       state.data=result.updated;
@@ -627,7 +634,7 @@ function openPaySheet(borrower,period){
     var btn=this;
     var payload={
       action:"submit", borrower:borrower, period:period,
-      collector:state.selectedCollector||state.data.collector,
+      collector:actorFor(borrower),
       paidDate:document.getElementById("paidDate").value,
       actualAmount:document.getElementById("actualAmount").value,
       extraPrincipal:document.getElementById("extraPrincipal").value,
@@ -896,7 +903,7 @@ function renderDetail(){
 /* ---------- 新增客戶（只在新版後端回應時顯示） ---------- */
 
 function canAddClient(){
-  return !state.demo && !!state.data && !!state.data.backendVersion &&
+  return !state.demo && !!state.data && !state.data.viewOnly && !!state.data.backendVersion &&
     (state.data.backendFeatures||[]).indexOf("addClient")!==-1;
 }
 function bindAddClientButtons(){
