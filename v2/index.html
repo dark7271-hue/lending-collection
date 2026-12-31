@@ -169,7 +169,7 @@
   <header>
     <div>
       <h1>收款進度V2</h1>
-      <div class="sub" id="subtitle">放貸案件 · 設定人收款登記</div>
+      <div class="sub" id="subtitle">放貸案件 · 收款登記</div>
     </div>
     <button class="icon-btn" id="settingsBtn" title="設定" aria-label="設定">⚙️</button>
   </header>
@@ -947,11 +947,17 @@ function openAddClientSheet(prefill){
     '<input type="number" id="acPeriods" inputmode="numeric" min="1" max="199" value="'+esc(v.periods||84)+'"></label>'+
     '<label class="field"><span>還款起始日（第一期應繳日）</span>'+
     '<input type="date" id="acStart" value="'+esc(v.startDate||todayStr())+'"></label>'+
-    '<label class="field"><span>設定人（可複選，至少一位；第一個點選者＝收款人）</span></label>'+
+    '<label class="field"><span>設定人（可複選，至少一位）</span></label>'+
     '<div class="check-grid">'+(d.collectors||[]).map(function(name){
       return '<label class="check"><input type="checkbox" data-ac-setter="'+esc(name)+'"'+
         (setters.indexOf(name)!==-1?" checked":"")+'><span>'+esc(name)+'</span></label>';
-    }).join("")+'</div><div class="diff-line" id="acCollectorPreview"></div>'+
+    }).join("")+'</div>'+
+    '<label class="field"><span>收款人（可與設定人不同，預設第一個設定人）</span>'+
+    '<select id="acCollectorName">'+(d.collectors||[]).map(function(name){
+      var sel=(v.collectorName||setters[0]||"")===name?" selected":"";
+      return '<option value="'+esc(name)+'"'+sel+'>'+esc(name)+'</option>';
+    }).join("")+'</select></label>'+
+    '<div class="diff-line" id="acCollectorPreview"></div>'+
     '<label class="field"><span>每位股東出資金額（可填 0，合計必須等於貸款金額）</span></label>'+
     names.map(function(name){
       return '<div class="invest-row"><label for="acInv-'+esc(name)+'">'+esc(name)+'</label>'+
@@ -1007,18 +1013,29 @@ function openAddClientSheet(prefill){
     updateDiff();
   }
   window.__acSetterOrder=setters.slice();
+  var collectorSelect=document.getElementById("acCollectorName");
+  var collectorTouched=!!v.collectorName; // 手動改選後不再跟隨設定人變更
   function updateCollectorPreview(){
     var el=document.getElementById("acCollectorPreview");
     el.textContent=window.__acSetterOrder.length
-      ? "設定順序："+window.__acSetterOrder.join("、")+" · 收款人："+window.__acSetterOrder[0]
-      : "尚未選設定人";
+      ? "設定順序："+window.__acSetterOrder.join("、")+" · 收款人："+collectorSelect.value
+      : "尚未選設定人 · 收款人："+collectorSelect.value;
   }
+  function syncCollectorToFirstSetter(){
+    if(!collectorTouched && window.__acSetterOrder.length)
+      collectorSelect.value=window.__acSetterOrder[0];
+    updateCollectorPreview();
+  }
+  collectorSelect.addEventListener("change",function(){
+    collectorTouched=true;
+    updateCollectorPreview();
+  });
   Array.prototype.forEach.call(document.querySelectorAll("[data-ac-setter]"),function(input){
     input.addEventListener("change",function(){
       var name=input.getAttribute("data-ac-setter");
       window.__acSetterOrder=window.__acSetterOrder.filter(function(n){return n!==name;});
       if(input.checked) window.__acSetterOrder.push(name);
-      updateCollectorPreview();
+      syncCollectorToFirstSetter();
     });
   });
   updateCollectorPreview();
@@ -1058,6 +1075,7 @@ function readAddClientForm(actor){
     investments[input.getAttribute("data-ac-invest")]=amount;
     total+=amount;
   });
+  var collectorName=document.getElementById("acCollectorName").value;
   var shares=document.getElementById("acShares").value;
   var lockTerm=document.getElementById("acLock").value.trim();
   function fail(msg){ toast(msg,true); return null; }
@@ -1067,11 +1085,12 @@ function readAddClientForm(actor){
   if(!periods || Math.round(periods)!==periods || periods<1 || periods>199) return fail("期數請填 1 到 199 的整數");
   if(!startDate) return fail("還款起始日要填");
   if(!setters.length) return fail("設定人至少要選一位");
+  if(!collectorName) return fail("收款人要選一位");
   if(total!==loanAmount) return fail("出資合計與貸款金額差 "+money(Math.abs(loanAmount-total))+"，請調整到一致");
   return {
     action:"addClient", collector:actor, borrower:borrower, loanAmount:loanAmount,
     mode:mode, annualRatePercent:annualRatePercent, periods:periods,
-    startDate:startDate, setters:setters, investments:investments,
+    startDate:startDate, setters:setters, collectorName:collectorName, investments:investments,
     shares:shares, lockTerm:lockTerm
   };
 }
@@ -1092,7 +1111,7 @@ function openAddClientConfirm(payload){
       '<div class="inst-row"><div>期數</div><div>'+payload.periods+' 期</div></div>'+
       '<div class="inst-row"><div>還款起始日</div><div>'+fmtDate(payload.startDate)+'</div></div>'+
       '<div class="inst-row"><div>設定人（依序）</div><div>'+esc(payload.setters.join("、"))+'</div></div>'+
-      '<div class="inst-row"><div>收款人（第一個設定人）</div><div>'+esc(payload.setters[0])+'</div></div>'+
+      '<div class="inst-row"><div>收款人</div><div>'+esc(payload.collectorName||payload.setters[0])+'</div></div>'+
       investorLines+
       '<div class="inst-row"><div>股數</div><div>'+(payload.shares?esc(payload.shares):"自動（出資人數）")+'</div></div>'+
       '<div class="inst-row"><div>綁約條件</div><div>'+esc(payload.lockTerm||"未填")+'</div></div>'+
