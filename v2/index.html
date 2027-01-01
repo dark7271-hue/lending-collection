@@ -916,20 +916,20 @@ function renderAnnual(){
       '<div class="stat"><div class="label">'+d.year+' 收款總額（'+(t.periods||0)+' 期）</div><div class="value">'+money(t.total)+'</div></div>'+
       '<div class="stat"><div class="label">其中利息</div><div class="value">'+money(t.interest)+'</div></div>'+
       '<div class="stat"><div class="label">其中本金</div><div class="value">'+money(t.principal)+'</div></div>'+
-      '<div class="stat alert"><div class="label">待結算利息</div><div class="value">'+money(t.pendingInterest)+'</div></div>'+
+      '<div class="stat alert"><div class="label">待結算總額</div><div class="value">'+money(t.pending)+'</div></div>'+
       '</div>';
     html+='<div class="section-title">收款人收款（'+d.year+' 年）</div>';
-    html+=annualTable(["收款人","期數","收款總額","利息","本金","已分紅利息","待結算利息"],
+    html+=annualTable(["收款人","期數","收款總額","利息","本金","已分紅","待結算"],
       (d.collectors||[]).map(function(r){
         return '<tr><td>'+esc(r.name)+'</td><td>'+r.periods+'</td><td>'+money(r.total)+'</td>'+
           '<td>'+money(r.interest)+'</td><td>'+money(r.principal)+'</td>'+
-          '<td>'+money(r.distributedInterest)+'</td>'+
-          '<td'+(r.pendingInterest?' class="late"':'')+'>'+money(r.pendingInterest)+'</td></tr>';
+          '<td>'+money(r.distributed)+'</td>'+
+          '<td'+(r.pending?' class="late"':'')+'>'+money(r.pending)+'</td></tr>';
       }).join("")+
       '<tr class="total"><td>合計</td><td>'+(t.periods||0)+'</td><td>'+money(t.total)+'</td>'+
       '<td>'+money(t.interest)+'</td><td>'+money(t.principal)+'</td>'+
-      '<td>'+money(t.distributedInterest)+'</td><td>'+money(t.pendingInterest)+'</td></tr>');
-    html+='<div class="section-title">股東應分（依各案件出資比例）</div>';
+      '<td>'+money(t.distributed)+'</td><td>'+money(t.pending)+'</td></tr>');
+    html+='<div class="section-title">股東應分（利息＋本金，依各案件出資比例）</div>';
     var sh=d.shareholders||[];
     html+=annualTable(["股東","應分總額","已分紅應分","待收差額"],
       sh.map(function(r){
@@ -941,12 +941,12 @@ function renderAnnual(){
       '<td>'+money(sh.reduce(function(s,r){return s+r.distributed;},0))+'</td>'+
       '<td>'+money(sh.reduce(function(s,r){return s+r.pending;},0))+'</td></tr>');
     html+='<details class="annual-cases"><summary>案件明細（'+(d.cases||[]).length+' 件）</summary>';
-    html+=annualTable(["借款人","收款人","期數","收款總額","利息","本金","已分紅期數","待結算利息"],
+    html+=annualTable(["借款人","收款人","期數","收款總額","利息","本金","已分紅期數","待結算"],
       (d.cases||[]).map(function(r){
         return '<tr><td>'+esc(r.borrower)+(r.settled?'（已結清）':'')+'</td><td>'+esc(r.collector||"—")+'</td>'+
           '<td>'+r.periods+'</td><td>'+money(r.total)+'</td><td>'+money(r.interest)+'</td>'+
           '<td>'+money(r.principal)+'</td><td>'+r.distributedPeriods+'</td>'+
-          '<td'+(r.pendingInterest?' class="late"':'')+'>'+money(r.pendingInterest)+'</td></tr>';
+          '<td'+(r.pending?' class="late"':'')+'>'+money(r.pending)+'</td></tr>';
       }).join(""));
     html+='</details>';
     (d.warnings||[]).forEach(function(w){
@@ -954,7 +954,7 @@ function renderAnnual(){
     });
     html+='<div class="annual-note">以還款日（G 欄）落在該年度的期別歸屬；收款人以現任收款人（L12）為準，'+
       '年中變更收款人時舊期別算在新收款人名下。已分紅以 J 欄日期為準。'+
-      '利息按每件案件出資比例分配並逐件四捨五入，總額與利息／本金分列可能有尾差，'+
+      '本金跟利息一起結算：收款總額按每件案件出資比例分配並逐件四捨五入，總額與利息／本金分列可能有尾差，'+
       '結算金額以實際收取整數為準。</div>';
   }
   app.innerHTML=html;
