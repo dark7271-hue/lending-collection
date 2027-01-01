@@ -120,8 +120,8 @@
   .demo-tag{display:inline-block; background:var(--amber-soft); color:var(--amber);
     font-size:13px; font-weight:700; border-radius:999px; padding:3px 10px; margin-bottom:10px}
   .tabs{display:flex; gap:6px; background:#e9eee9; border-radius:14px; padding:5px; margin-bottom:14px}
-  .tabs button{flex:1; border:0; background:transparent; border-radius:10px; padding:11px 2px;
-    font-size:15px; color:var(--muted); cursor:pointer; white-space:nowrap}
+  .tabs button{flex:1; border:0; background:transparent; border-radius:10px; padding:11px 1px;
+    font-size:14px; color:var(--muted); cursor:pointer; white-space:nowrap; min-width:0}
   .tabs button.active{background:#fff; color:var(--ink); font-weight:700; box-shadow:0 1px 4px rgba(0,0,0,.08)}
   .section-title{font-size:18px; font-weight:700; margin:20px 2px 10px}
   .table-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius); background:#fff; margin-bottom:12px}
@@ -162,6 +162,13 @@
   .confirm-list{margin:12px 0}
   .confirm-list .inst-row>div:last-child{white-space:normal; text-align:right;
     font-variant-numeric:tabular-nums}
+  .summary.annual{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .annual-tools{display:flex; align-items:center; gap:10px; margin-bottom:14px}
+  .annual-tools label{font-weight:600; white-space:nowrap}
+  .annual-tools select{width:auto; flex:1; min-width:0; padding:11px 12px; font-size:16px}
+  details.annual-cases{margin-bottom:12px}
+  details.annual-cases summary{font-size:18px; font-weight:700; margin:20px 2px 10px; cursor:pointer}
+  .annual-note{color:var(--muted); font-size:13px; margin:10px 2px 0; line-height:1.6}
 </style>
 </head>
 <body>
@@ -196,6 +203,8 @@ var state = {
   tab: "collect",
   detail: null,
   selectedCollector: localStorage.getItem("lendingCollector") || "",
+  annual: {year:null, data:null, loading:false, error:""},
+  annualCache: {},
   demo: false
 };
 var app = document.getElementById("app");
@@ -317,7 +326,7 @@ function load(){
 }
 
 function tabsHtml(){
-  var tabs=[["collect","我的收款"],["all","全部投資"],["holders","股東分紅"],["setters","設定分布"]];
+  var tabs=[["collect","我的收款"],["all","全部投資"],["holders","股東分紅"],["setters","設定分布"],["annual","年度結算"]];
   return '<nav class="tabs">'+tabs.map(function(t){
     return '<button data-tab="'+t[0]+'" class="'+(state.tab===t[0]?"active":"")+'">'+t[1]+'</button>';
   }).join("")+'</nav>';
@@ -335,6 +344,7 @@ function renderList(){
   if(state.tab==="all") return renderAll();
   if(state.tab==="holders") return renderHolders();
   if(state.tab==="setters") return renderSetters();
+  if(state.tab==="annual") return renderAnnual();
   return renderCollect();
 }
 function actorFor(borrower){
@@ -836,6 +846,124 @@ function renderSetters(){
   }).join("");
   app.innerHTML=html;
   bindTabs();
+}
+
+
+/* ---------- 年度結算 ---------- */
+
+function annualDefaultYear(){
+  return new Date().getFullYear()-1;
+}
+function loadAnnual(year){
+  if(state.demo) return;
+  if(state.annualCache[year]){
+    state.annual={year:year,data:state.annualCache[year],loading:false,error:""};
+    renderAnnual(); return;
+  }
+  state.annual={year:year,data:state.annual.data,loading:true,error:""};
+  renderAnnual();
+  api({action:"annualSettlement",year:year}).then(function(data){
+    state.annualCache[data.year]=data;
+    var years=data.availableYears||[];
+    // 預設去年若不在有收款的年份清單，改選最近一年重載
+    if(years.length && years.indexOf(data.year)===-1){
+      var nearest=years.slice().sort(function(a,b){
+        return Math.abs(a-data.year)-Math.abs(b-data.year) || b-a;})[0];
+      state.annual={year:nearest,data:null,loading:false,error:""};
+      loadAnnual(nearest); return;
+    }
+    state.annual={year:data.year,data:data,loading:false,error:""};
+    if(state.tab==="annual") renderAnnual();
+  }).catch(function(err){
+    state.annual={year:year,data:null,loading:false,error:err.message};
+    if(state.tab==="annual") renderAnnual();
+  });
+}
+function annualTable(head,rows){
+  return '<div class="table-wrap"><table><tr>'+head.map(function(h){
+    return '<th>'+esc(h)+'</th>';}).join("")+'</tr>'+rows+'</table></div>';
+}
+function renderAnnual(){
+  document.getElementById("subtitle").textContent="年度結算（依還款日年度、收款人統計）";
+  var html=tabsHtml();
+  if(state.demo){
+    app.innerHTML=html+'<div class="empty">示範資料沒有年度結算，登入後使用。</div>';
+    bindTabs(); return;
+  }
+  var a=state.annual;
+  if(!a.data && !a.loading && !a.error){
+    app.innerHTML=html+'<div class="spinner"></div>';
+    bindTabs();
+    loadAnnual(a.year||annualDefaultYear());
+    return;
+  }
+  var d=a.data;
+  var years=d?(d.availableYears||[]):[];
+  var selected=a.year||annualDefaultYear();
+  if(years.indexOf(selected)===-1) years=[selected].concat(years);
+  html+='<div class="annual-tools"><label for="annualYear">年度</label>'+
+    '<select id="annualYear"'+(a.loading?" disabled":"")+'>'+years.map(function(y){
+      return '<option value="'+y+'"'+(y===selected?" selected":"")+'>'+y+' 年</option>';
+    }).join("")+'</select></div>';
+  if(a.loading){
+    html+='<div class="spinner"></div>';
+  }else if(a.error){
+    html+='<div class="empty">讀不到年度結算：'+esc(a.error)+
+      '<br><br><button class="primary" id="annualRetry">再試一次</button></div>';
+  }else if(d){
+    var t=d.totals||{};
+    html+='<div class="summary annual">'+
+      '<div class="stat"><div class="label">'+d.year+' 收款總額（'+(t.periods||0)+' 期）</div><div class="value">'+money(t.total)+'</div></div>'+
+      '<div class="stat"><div class="label">其中利息</div><div class="value">'+money(t.interest)+'</div></div>'+
+      '<div class="stat"><div class="label">其中本金</div><div class="value">'+money(t.principal)+'</div></div>'+
+      '<div class="stat alert"><div class="label">待結算利息</div><div class="value">'+money(t.pendingInterest)+'</div></div>'+
+      '</div>';
+    html+='<div class="section-title">收款人收款（'+d.year+' 年）</div>';
+    html+=annualTable(["收款人","期數","收款總額","利息","本金","已分紅利息","待結算利息"],
+      (d.collectors||[]).map(function(r){
+        return '<tr><td>'+esc(r.name)+'</td><td>'+r.periods+'</td><td>'+money(r.total)+'</td>'+
+          '<td>'+money(r.interest)+'</td><td>'+money(r.principal)+'</td>'+
+          '<td>'+money(r.distributedInterest)+'</td>'+
+          '<td'+(r.pendingInterest?' class="late"':'')+'>'+money(r.pendingInterest)+'</td></tr>';
+      }).join("")+
+      '<tr class="total"><td>合計</td><td>'+(t.periods||0)+'</td><td>'+money(t.total)+'</td>'+
+      '<td>'+money(t.interest)+'</td><td>'+money(t.principal)+'</td>'+
+      '<td>'+money(t.distributedInterest)+'</td><td>'+money(t.pendingInterest)+'</td></tr>');
+    html+='<div class="section-title">股東應分（依各案件出資比例）</div>';
+    var sh=d.shareholders||[];
+    html+=annualTable(["股東","應分總額","已分紅應分","待收差額"],
+      sh.map(function(r){
+        return '<tr><td>'+esc(r.name)+'</td><td>'+money(r.entitled)+'</td>'+
+          '<td>'+money(r.distributed)+'</td>'+
+          '<td'+(r.pending?' class="late"':'')+'>'+money(r.pending)+'</td></tr>';
+      }).join("")+
+      '<tr class="total"><td>合計</td><td>'+money(sh.reduce(function(s,r){return s+r.entitled;},0))+'</td>'+
+      '<td>'+money(sh.reduce(function(s,r){return s+r.distributed;},0))+'</td>'+
+      '<td>'+money(sh.reduce(function(s,r){return s+r.pending;},0))+'</td></tr>');
+    html+='<details class="annual-cases"><summary>案件明細（'+(d.cases||[]).length+' 件）</summary>';
+    html+=annualTable(["借款人","收款人","期數","收款總額","利息","本金","已分紅期數","待結算利息"],
+      (d.cases||[]).map(function(r){
+        return '<tr><td>'+esc(r.borrower)+(r.settled?'（已結清）':'')+'</td><td>'+esc(r.collector||"—")+'</td>'+
+          '<td>'+r.periods+'</td><td>'+money(r.total)+'</td><td>'+money(r.interest)+'</td>'+
+          '<td>'+money(r.principal)+'</td><td>'+r.distributedPeriods+'</td>'+
+          '<td'+(r.pendingInterest?' class="late"':'')+'>'+money(r.pendingInterest)+'</td></tr>';
+      }).join(""));
+    html+='</details>';
+    (d.warnings||[]).forEach(function(w){
+      html+='<div class="meta" style="color:var(--amber);margin:6px 2px">⚠ '+esc(w)+'</div>';
+    });
+    html+='<div class="annual-note">以還款日（G 欄）落在該年度的期別歸屬；收款人以現任收款人（L12）為準，'+
+      '年中變更收款人時舊期別算在新收款人名下。已分紅以 J 欄日期為準。'+
+      '利息按每件案件出資比例分配並逐件四捨五入，總額與利息／本金分列可能有尾差，'+
+      '結算金額以實際收取整數為準。</div>';
+  }
+  app.innerHTML=html;
+  bindTabs();
+  var sel=document.getElementById("annualYear");
+  if(sel) sel.onchange=function(){ loadAnnual(Number(sel.value)); };
+  var retry=document.getElementById("annualRetry");
+  if(retry) retry.onclick=function(){
+    state.annual={year:selected,data:null,loading:false,error:""}; loadAnnual(selected); };
 }
 
 function openDetail(borrower){
