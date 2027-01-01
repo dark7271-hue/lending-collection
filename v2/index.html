@@ -884,7 +884,7 @@ function annualTable(head,rows){
     return '<th>'+esc(h)+'</th>';}).join("")+'</tr>'+rows+'</table></div>';
 }
 function renderAnnual(){
-  document.getElementById("subtitle").textContent="年度結算（依還款日年度、收款人統計）";
+  document.getElementById("subtitle").textContent="年度結算（依應繳日年度、收款人統計）";
   var html=tabsHtml();
   if(state.demo){
     app.innerHTML=html+'<div class="empty">示範資料沒有年度結算，登入後使用。</div>';
@@ -952,7 +952,7 @@ function renderAnnual(){
     (d.warnings||[]).forEach(function(w){
       html+='<div class="meta" style="color:var(--amber);margin:6px 2px">⚠ '+esc(w)+'</div>';
     });
-    html+='<div class="annual-note">以還款日（G 欄）落在該年度的期別歸屬；收款人以現任收款人（L12）為準，'+
+    html+='<div class="annual-note">以應繳日落在該年度、且已還款的期別歸屬；預繳算應繳年度、下一年度分紅，遲繳隔年補繳仍算應繳年度。收款人以現任收款人（L12）為準，'+
       '年中變更收款人時舊期別算在新收款人名下。已分紅以 J 欄日期為準。'+
       '本金跟利息一起結算：收款總額按每件案件出資比例分配並逐件四捨五入，總額與利息／本金分列可能有尾差，'+
       '結算金額以實際收取整數為準。</div>';
